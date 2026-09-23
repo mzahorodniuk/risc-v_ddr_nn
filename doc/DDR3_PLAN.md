@@ -1,0 +1,315 @@
+# DDR3 + cache on the Arty A7-35T
+
+Goal: run the predictive-maintenance autoencoder (AE) on the plain CV32E40P
+with its **weights and input data in external DDR3, reached through a system
+cache**. The thesis is the infrastructure; the AE is only the workload that
+exercises and measures it.
+
+This file is the working plan for this repository. Update the status column
+and the "Log" section as steps complete.
+
+---
+
+## 1. Target architecture
+
+```
+                ┌──────────────────────────── FPGA (xc7a35ticsg324-1L) ─────────────────┐
+ USB-UART ◄────►│ UART ◄── PBUS ◄──┐                                                    │
+ JTAG ─────────►│ debug module ────┤          ┌──► BRAM_0 64 KiB   code, stack  (0x0)    │
+ (GDB/Vivado)   │ JTAG-to-AXI ─────┼──► MBUS ─┤    DMmem, PBUS, CLINT, PLIC             │
+                │ CV32E40P ────────┘  20 MHz  └──► DDR3 channel wrapper  (0x1000_0000)  │
+                │  instr + data                   ┌─────────────────────────────────┐   │
+                │                                 │ System Cache   32 → 128-bit     │   │  20 MHz
+                │                                 │ AXI clock conv 20 → 81.25 MHz   │   │
+                │                                 │ MIG 7 Series (ctrl + PHY)       │───┼──► DDR3L 256 MiB
+                │                                 └─────────────────────────────────┘   │
+                └───────────────────────────────────────────────────────────────────────┘
+```
+
+Decisions already taken (do not reopen):
+
+- **DDR + cache only.** No uncached-vs-DMA study.
+- **CDMA is removed** (master and slave ports, AXI-Lite converter, PLIC line
+  tied to 0). It is not needed when the CPU reads DDR through the cache, and
+  its ~1,200 LUTs are needed for the cache.
+- **BRAM_0 stays** as boot memory: the core resets to address 0
+  (`RV_SOCKET_BOOT_ADDRESS = 0`, `simplyv.sv`), DDR is unusable until the MIG
+  has calibrated, and CV32E40P has no internal cache. Code and stack stay in
+  BRAM; only AE data and weights go to DDR.
+- **PLIC stays** unless the cache does not fit (a UART RX interrupt is the
+  fix for the input overrun seen on the Nexys).
+- **Cache in the 20 MHz domain, before the clock converter**, so hits never
+  cross clocks. The cache also does the 32 → 128-bit width conversion; 128 bit
+  is the MIG's native width and Digilent's `.prj` default.
+- **Follow the upstream DDR4 class structure** (advisor's request): the DDR4
+  flow is the template for *where* things go; MIG 7 Series specifics come
+  from Digilent's `.prj` and the earlier Nexys DDR2 attempt.
+
+Terminology for the write-up: BRAM here is on-chip SRAM on the shared MBUS
+crossbar, **not** a true TCM (no direct core port), which is why the core runs
+at 6-10 cycles per instruction.
+
+---
+
+## 2. Facts established (verified, not assumed)
+
+### Board and toolchain
+
+| Item | Value |
+|---|---|
+| Board | Digilent Arty A7-35T, JTAG IDCODE `0x0362D093` (read from the board) |
+| Part / board part | `xc7a35ticsg324-1L` / `digilentinc.com:arty-a7-35:part0:1.1` |
+| Resources | 20,800 LUT, 50 BRAM36, 90 DSP |
+| DRAM | DDR3L Micron MT41K128M16, 256 MiB, 16-bit |
+| Vivado | 2024.2 at `/tools/Xilinx/Vivado/2024.2` (not on PATH by default) |
+| RISC-V GCC | `/opt/riscv32/bin` |
+| OpenOCD | `/usr/local/bin/openocd` |
+| UART | `/dev/ttyUSB1`, 9600 baud (PBUS at 10 MHz upstream default) |
+
+### Digilent MIG project file
+
+`/tools/Xilinx/Vivado/2024.2/data/boards/board_files/arty-a7-35/E.0/1.1/mig.prj`
+— identical to the Arty A7-100T one except `TargetFPGA`.
+
+```
+MemoryDevice   DDR3_SDRAM/Components/MT41K128M16XX-15E
+TimePeriod     3077 ps  (325 MHz memory clock)   PHYRatio 4:1 -> ui_clk 81.25 MHz
+InputClkFreq   99.997 MHz   SystemClock Single-Ended   ReferenceClock No Buffer
+C0_S_AXI_DATA_WIDTH 128   C0_S_AXI_ID_WIDTH 4   C0_S_AXI_SUPPORTS_NARROW_BURST 0
+```
+
+Changes needed in our copy:
+
+- `SystemClock` → *No Buffer*, fed `clk_100` from `xlnx_clk_wiz` (pin E3 already
+  feeds the clock wizard and cannot be buffered twice)
+- 200 MHz reference clock from a new `xlnx_clk_wiz` output (`clk_200`)
+- `C0_S_AXI_ID_WIDTH` 4 → 5, to match MBUS
+- `C0_S_AXI_SUPPORTS_NARROW_BURST` 0 → 1, since the CPU issues `sb`/`sh`
+- data width stays 128
+
+### Current build (commit `fbc2659`, no DDR)
+
+```
+LUTs 14,330 / 20,800 (68.9%)   BRAM 21/50   DSP 5/90
+WNS +10.048 ns   WHS -0.175 ns, 1 endpoint:
+  clint .../u_mtime_high/q_reg[16] -> cv32e40p .../int_controller_i/irq_q_reg[7]
+```
+
+The hold path is pre-existing: the same CLINT → `irq_q` path fails on the
+Nexys A7-100T too. It is only exercised by the CLINT timer interrupt.
+
+### LUT budget (per block, from the Nexys DDR2 build — same RTL)
+
+```
+rv_socket 6,104   DDR2 MIG+clkconv 5,192   MBUS xbar 2,521   PBUS 1,417
+PLIC 919   CDMA 866 + axi4-to-lite 338   sys_master 674   CLINT 553
+dbg_hub+VIO 576   BRAM 215
+```
+
+Expected with DDR3 + cache and no CDMA: ~19,800-21,300 LUTs, which is tight.
+If the design does not fit, trim in this order:
+
+1. cache 32 → 16 KiB
+2. remove the PLIC
+3. remove the PBUS timers and GPIO
+
+### Where things live in the tree
+
+| Thing | Location |
+|---|---|
+| IP build flow | any `hw/xilinx/ips/embedded/<name>/config.tcl` is built and imported automatically (`hw/xilinx/make/environment.mk`, `find_ip_dirs`) |
+| Template wrapper | `hw/xilinx/rtl/wrappers/ddr4_channel_wrapper.sv` (cache → clk conv → MIG, `ENABLE_CACHE` param) |
+| Template cache IP | `hw/xilinx/ips/hpc/xlnx_system_cache_ddr4ch1/config.tcl` (512-bit, 250 MHz, 32 KiB) |
+| Clock converter wrapper | `hw/xilinx/rtl/wrappers/axi_clock_converter_wrapper.sv` — has 32/64/512 cases only; **needs 128** + a `xlnx_axi_d128_clock_converter` IP |
+| DDR in top level | entirely inside `` `ifdef HPC `` in `hw/xilinx/rtl/simplyv.sv` (≈ lines 1027-1423); embedded needs its own |
+| CDMA / PLIC | instantiated **unconditionally** in `simplyv.sv`; removing CDMA needs RTL edits, not only CSV |
+| Config class template | `config/simply_config/peripherals/ddr4.py` — `config_ip()` writes `CACHE_BASEADDR/HIGHADDR` into `xlnx_system_cache_ddr4ch<N>/config.tcl` |
+| Factory / board caps | `config/simply_config/factories/peripherals_factory.py`, `config/simply_config/general/env.py` (Arty lists no DDR4 channels) |
+| Memory map | `config/configs/embedded/config_mbus.csv`; generated dump `config/memory_map.csv` |
+| Boot memory | `BOOT_MEMORY_BLOCK` in `config/configs/common/config_system.csv` (accepts `BRAM_<n>`, `DDR4CH_<n>`) |
+
+### Reusable pieces from the Nexys DDR2 attempt (`~/simplyv-plain`, uncommitted, never tested on hardware)
+
+| File | Use here |
+|---|---|
+| `hw/xilinx/ips/embedded/xlnx_mig_7series/config.tcl` + `assets/mig_a7_ddr2.prj` | pattern for a `.prj`-driven MIG IP |
+| `hw/xilinx/rtl/mig_ddr2_wrapper.sv` | clock-converter + `ui_clk_sync_rst`/`mmcm_locked` reset handling |
+| `hw/xilinx/rtl/simplyv_ddr2.svh` | port-macro pattern (DDR3 pin set differs) |
+| `hw/xilinx/scripts/utils/ddr2_test.tcl` + `ddr2_test` target in `make/utils.mk` | JTAG-to-AXI smoke test |
+| `sw/SoC/examples/ddr_bench` | latency bench (drop the CDMA part) |
+
+That tree uses the **old** config flow (`config_main_bus.csv`, scripts). This
+tree uses the class-based flow from upstream PR 203, so copy the ideas, not
+the config edits.
+
+### Workload sources
+
+- AE software: `~/simplyv-plain/sw/SoC/examples/{ae_common,ae_opt,ae_stream}`
+- host feeder: `~/simplyv-plain/sw/host/ae_feed.py`
+- Python reference / export: `~/maintenance_prediction`
+- Thesis plan (Stage 1/2 context, all prior measurements): `~/simplyv-plain/doc/THESIS_PLAN.md`
+
+Reference numbers (Nexys A7-100T, 20 MHz, BRAM only):
+
+- `ae_opt`: 167,232 cycles/window, bit-exact
+- `ae_stream`: 182,756 cycles/window over all 2,166 windows
+
+---
+
+## 3. Work plan
+
+Each step ends with a gate that must pass before the next starts. Make one
+local commit per completed step, or per coherent sub-step.
+
+| # | Step | Status |
+|---|---|---|
+| 0 | Remove CDMA | todo |
+| 1 | MIG 7 Series IP alone | todo |
+| 2 | DDR3 wrapper, no cache, on the bus | todo |
+| 3 | System cache | todo |
+| 4 | Config-flow classes (`ddr3.py`) | todo |
+| 5 | AE with data and weights in DDR | todo |
+
+### Step 0 — Remove CDMA
+
+- `config_mbus.csv`: drop `CDMA` from `MASTER_NAMES` and `RANGE_NAMES` (and
+  its clock-domain / base / width columns).
+- `simplyv.sv`: remove the CDMA instance and `axi4_to_axilite_cdma` converter;
+  tie `irq_cdma_to_plic` to `1'b0`. Check the masters array concat/generated
+  interconnect still lines up.
+- **Gate:** builds; LUTs drop ~1,200; `hello_world` passes on the board.
+
+### Step 1 — MIG 7 Series IP alone
+
+- `hw/xilinx/ips/embedded/xlnx_ddr3_mig/config.tcl` + `assets/mig_a7_35t_ddr3.prj`
+  (Digilent file with the changes listed in §2).
+- `hw/xilinx/ips/embedded/xlnx_clk_wiz/config.tcl`: add `clk_200` (VCO 1000
+  MHz / 5). Keep existing outputs unchanged.
+- **Gate:** IP generates and synthesizes out-of-context without errors.
+
+### Step 2 — DDR3 wrapper on the bus, no cache
+
+- `hw/xilinx/rtl/headers/simplyv_ddr3.svh` (or next to the ddr4 one): port
+  macro — `dq[15:0]`, `dqs_p/n[1:0]`, `addr[13:0]`, `ba[2:0]`, `ras_n`,
+  `cas_n`, `we_n`, `reset_n`, `ck_p/n`, `cke`, `cs_n`, `dm[1:0]`, `odt`.
+  Top-level port names must match the `.prj` pin names (the MIG emits the pin
+  constraints).
+- `hw/xilinx/rtl/wrappers/ddr3_channel_wrapper.sv` modelled on the DDR4
+  wrapper: `ENABLE_CACHE` param (0 now → 32→128 dwidth converter in its
+  place), clock converter, MIG, reset from `~ui_clk_sync_rst & mmcm_locked`.
+- `xlnx_axi_d128_clock_converter` IP + a 128 case in
+  `axi_clock_converter_wrapper.sv`.
+- `simplyv.sv`: DDR3 ports and instance under `` `ifdef EMBEDDED ``;
+  `init_calib_complete` to a spare LED (and ideally a GPIO input bit) so
+  calibration is visible.
+- Memory range `DDR3CH_0` at `0x1000_0000`, width 28 (256 MiB). Hand-edit the
+  generated files if the config classes are not ready yet; step 4 replaces
+  that.
+- Possible issue: MIG sys clock driven from an MMCM output may need
+  `CLOCK_DEDICATED_ROUTE BACKBONE`. Fallback: let the MIG own the board clock
+  and derive 20 MHz from `ui_addn_clk_*`.
+- **Gate:**
+  - timing report reviewed; any new hold violations understood
+  - calibration LED on
+  - JTAG-to-AXI smoke test: write/read patterns at the start, the end and
+    power-of-two offsets across all 256 MiB, catching dead address/data lines
+
+### Step 3 — System cache
+
+- `hw/xilinx/ips/embedded/xlnx_system_cache_ddr3ch0/config.tcl` from the hpc
+  one: `C_CACHE_SIZE 32768`, line 32 B, `C_FREQ 20`, S0 32-bit, M0 128-bit,
+  base/high = DDR range.
+- Wrapper `ENABLE_CACHE=1`.
+- **Gate:**
+  - fits (see trim order in §2)
+  - smoke test passes through the cache
+  - CPU memtest running from BRAM passes over DDR
+
+### Step 4 — Config-flow classes
+
+- `config/simply_config/peripherals/ddr3.py` modelled on `ddr4.py`: fixed
+  clock domain, `IS_A_MEMORY`, `config_ip()` writing the cache address range.
+- Register `DDR3CH` in `peripherals_factory.py`; add a DDR3 capability for
+  `Arty-A7-35T-Master` in `env.py` (all other boards: none).
+- Check the MBUS generator does not insert its own clock converter for the
+  DDR range (the wrapper already has one).
+- Check the linker template emits a DDR memory region and allows a `.ddr`
+  data section.
+- **Gate:** `make config` regenerates the hand-written step-2 edits
+  identically; design still builds and runs.
+
+### Step 5 — AE on DDR
+
+- Port `ae_common`/`ae_opt`/`ae_stream` into `sw/SoC/examples/`, adapting to
+  the renamed HAL macros of the new config flow.
+- First confirm BRAM-only `ae_opt` reproduces **167,232 cycles**, which shows
+  the 35T build is equivalent to the Nexys one.
+- Put weights and input windows in DDR (`.ddr` section loaded by GDB, or a
+  blob via `jtag2axi_load_binary.tcl` at `0x1000_0000`); code stays in BRAM.
+- Measure cycles/window against the BRAM baseline; add a small cache hit/miss
+  latency bench.
+- **Gate:** scores bit-exact against the reference; numbers recorded in the Log.
+
+---
+
+## 4. How to build and run
+
+```bash
+# every new shell
+source /tools/Xilinx/Vivado/2024.2/settings64.sh
+source /tools/Xilinx/Vitis/2024.2/settings64.sh
+export PATH=/opt/riscv32/bin:$PATH
+cd ~/simplyv_ddr && source settings.sh embedded arty_a7_35t
+export IP_SYNTH_JOBS=4                          # 4-core machine
+
+make config                                      # regenerate from CSVs
+make xilinx                                      # units + config + IPs + bitstream (~20 min)
+make -C sw/SoC lib && make -C sw/SoC/examples/hello_world
+
+make -C hw/xilinx program_bitstream
+pkill -x hw_server                               # frees the JTAG cable; never pkill -f
+make -C hw/xilinx openocd_run                    # background; wait for "Listening on port 3004"
+make -C hw/xilinx gdb_run EXAMPLE=hello_world    # loads, runs to _exit_wfi_ok / _exit_wfi_error
+```
+
+Running unattended (no user terminal needed):
+
+- Capture the UART with `stty -F /dev/ttyUSB1 9600 raw -echo` and
+  `cat /dev/ttyUSB1 > uart.log`, started before `gdb_run`.
+- Start OpenOCD with `setsid ... &`.
+- Reports are in `hw/xilinx/build/simplyv.runs/impl_1/`
+  (`*_timing_summary_routed.rpt`, `*_utilization_placed.rpt`).
+
+Known quirks:
+
+- `.bss` is **not zeroed** (no `.bss` output section, no clear loop in
+  `startup.s`). Initialise every C global explicitly. **Do not fix this
+  framework bug** unless it actually blocks the DDR/cache work; the explicit
+  initialisation workaround is enough.
+- The device prints `"\n\r"` line endings.
+- `sw/SoC/lib/tinyio` is a submodule: `git submodule update --init sw/SoC/lib/tinyio`.
+- `simplyv.sv` always instantiates `bram_u_1` even without BRAM_1 in the map;
+  the "BlackBox bram_u_1 unconnected pin" critical warnings are harmless.
+- A build rewrites
+  `hw/units/custom_hls_conv_hbus/.../xkrnl_conv_hbus_hw.h`. Revert it with
+  `git checkout -- hw/units/custom_hls_conv_hbus` and never commit it.
+
+---
+
+## 5. Repository rules
+
+- Remote `origin` = `git@github.com:mzahorodniuk/riscv_ddr.git` (private).
+  **Never push**; the owner pushes.
+- Local commits are encouraged: one per step or coherent sub-step.
+- Commit style: `[area] Imperative summary`, e.g. `[hw/xilinx] ...`,
+  `[config] ...`, `[sw/SoC/examples] ...`, `[doc] ...`. The body explains *why*
+  and records hardware results.
+- **No co-author, "generated by", or tool attribution lines** in commits.
+- Work on branch `arty-a7-35t`.
+
+---
+
+## 6. Log
+
+- 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
+  carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
