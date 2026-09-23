@@ -87,13 +87,16 @@ Changes needed in our copy:
 - `C0_S_AXI_SUPPORTS_NARROW_BURST` 0 → 1, since the CPU issues `sb`/`sh`
 - data width stays 128
 
-### Current build (commit `fbc2659`, no DDR)
+### Current build (step 0 done: no CDMA, no DDR)
 
 ```
-LUTs 14,330 / 20,800 (68.9%)   BRAM 21/50   DSP 5/90
-WNS +10.048 ns   WHS -0.175 ns, 1 endpoint:
-  clint .../u_mtime_high/q_reg[16] -> cv32e40p .../int_controller_i/irq_q_reg[7]
+LUTs 12,298 / 20,800 (59.1%)   BRAM 18.5/50   DSP 5/90
+WNS +12.305 ns   WHS -0.168 ns, 1 endpoint:
+  clint .../u_mtime_high/q_reg[4] -> cv32e40p .../int_controller_i/irq_q_reg[7]
 ```
+
+Before step 0 (commit `fbc2659`): LUTs 14,330 (68.9%), BRAM 21, WNS +10.048 ns,
+WHS -0.175 ns on the same CLINT path (`q_reg[16]`).
 
 The hold path is pre-existing: the same CLINT → `irq_q` path fails on the
 Nexys A7-100T too. It is only exercised by the CLINT timer interrupt.
@@ -107,6 +110,10 @@ dbg_hub+VIO 576   BRAM 215
 ```
 
 Expected with DDR3 + cache and no CDMA: ~19,800-21,300 LUTs, which is tight.
+Measured after step 0: removing CDMA saved 2,032 LUTs (not ~1,200), because the
+MBUS crossbar also lost one slave and one master port. That lowers the estimate to
+~18,300-19,800.
+
 If the design does not fit, trim in this order:
 
 1. cache 32 → 16 KiB
@@ -121,8 +128,8 @@ If the design does not fit, trim in this order:
 | Template wrapper | `hw/xilinx/rtl/wrappers/ddr4_channel_wrapper.sv` (cache → clk conv → MIG, `ENABLE_CACHE` param) |
 | Template cache IP | `hw/xilinx/ips/hpc/xlnx_system_cache_ddr4ch1/config.tcl` (512-bit, 250 MHz, 32 KiB) |
 | Clock converter wrapper | `hw/xilinx/rtl/wrappers/axi_clock_converter_wrapper.sv` — has 32/64/512 cases only; **needs 128** + a `xlnx_axi_d128_clock_converter` IP |
-| DDR in top level | entirely inside `` `ifdef HPC `` in `hw/xilinx/rtl/simplyv.sv` (≈ lines 1027-1423); embedded needs its own |
-| CDMA / PLIC | instantiated **unconditionally** in `simplyv.sv`; removing CDMA needs RTL edits, not only CSV |
+| DDR in top level | entirely inside `` `ifdef HPC `` in `hw/xilinx/rtl/simplyv.sv` (≈ lines 1033-1429); embedded needs its own |
+| CDMA / PLIC | CDMA under `` `ifdef HPC `` in `simplyv.sv` since step 0 (embedded ties its IRQ to 0); PLIC instantiated unconditionally |
 | Config class template | `config/simply_config/peripherals/ddr4.py` — `config_ip()` writes `CACHE_BASEADDR/HIGHADDR` into `xlnx_system_cache_ddr4ch<N>/config.tcl` |
 | Factory / board caps | `config/simply_config/factories/peripherals_factory.py`, `config/simply_config/general/env.py` (Arty lists no DDR4 channels) |
 | Memory map | `config/configs/embedded/config_mbus.csv`; generated dump `config/memory_map.csv` |
@@ -163,7 +170,7 @@ local commit per completed step, or per coherent sub-step.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | Remove CDMA | todo |
+| 0 | Remove CDMA | done |
 | 1 | MIG 7 Series IP alone | todo |
 | 2 | DDR3 wrapper, no cache, on the bus | todo |
 | 3 | System cache | todo |
@@ -290,6 +297,12 @@ Known quirks:
 - `sw/SoC/lib/tinyio` is a submodule: `git submodule update --init sw/SoC/lib/tinyio`.
 - `simplyv.sv` always instantiates `bram_u_1` even without BRAM_1 in the map;
   the "BlackBox bram_u_1 unconnected pin" critical warnings are harmless.
+- `program_bitstream` hangs at `program_hw_devices` while an OpenOCD from an
+  earlier run still holds the cable. Stop OpenOCD first (`pkill -x openocd`),
+  and if `hw_server` survives `pkill -x hw_server`, use `pkill -KILL -x hw_server`.
+- The owner may keep `screen /dev/ttyUSB1 9600` attached; then `stty`/`cat` fail
+  with "Device or resource busy". Do not kill it. Read its window with
+  `screen -S <pid> -X hardcopy <file>`, or rely on GDB stopping at `_exit_wfi_ok`.
 - A build rewrites
   `hw/units/custom_hls_conv_hbus/.../xkrnl_conv_hbus_hw.h`. Revert it with
   `git checkout -- hw/units/custom_hls_conv_hbus` and never commit it.
@@ -313,3 +326,12 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-23 — Step 0 done: CDMA removed from the embedded MBUS (4 masters,
+  5 slaves). `simplyv.sv` keeps the CDMA block under `` `ifdef HPC `` instead of
+  deleting it, because the HPC config still lists CDMA; embedded ties
+  `irq_cdma_to_plic` to 0. Result: LUTs 14,330 → 12,298 (−2,032), BRAM 21 → 18.5,
+  WNS +12.305 ns, WHS −0.168 ns (only the known CLINT → `irq_q` path). On the
+  board, `hello_world` stops at `_exit_wfi_ok` and prints "Hello World!".
+  `sw/SoC/examples/xlnx_cdma_examples` no longer builds for embedded, as expected
+  (`CDMA_IS_ENABLED` is no longer generated). The CDMA IP is still synthesised
+  (it sits in `ips/common`) but is not instantiated.
