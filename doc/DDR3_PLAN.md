@@ -86,6 +86,14 @@ Changes needed in our copy:
 - `C0_S_AXI_ID_WIDTH` 4 → 5, to match MBUS
 - `C0_S_AXI_SUPPORTS_NARROW_BURST` 0 → 1, since the CPU issues `sb`/`sh`
 - data width stays 128
+- (also) `ModuleName` → `xlnx_ddr3_mig`, and the `<System_Clock>` pin entry
+  (E3) is dropped, as *No Buffer* project files carry none
+
+Generated MIG ports (from the step-1 stub): `ddr3_*` pins as listed in step 2,
+`sys_clk_i`, `clk_ref_i`, `sys_rst` (active low), `ui_clk`, `ui_clk_sync_rst`,
+`mmcm_locked`, `aresetn`, `init_calib_complete`, `device_temp[11:0]`,
+`ui_addn_clk_0..4` (usable for the fallback clocking), `app_sr/ref/zq_*`, and
+AXI4 `s_axi_*` with a 28-bit address, 128-bit data and 5-bit ID.
 
 ### Current build (step 0 done: no CDMA, no DDR)
 
@@ -171,7 +179,7 @@ local commit per completed step, or per coherent sub-step.
 | # | Step | Status |
 |---|---|---|
 | 0 | Remove CDMA | done |
-| 1 | MIG 7 Series IP alone | todo |
+| 1 | MIG 7 Series IP alone | done |
 | 2 | DDR3 wrapper, no cache, on the bus | todo |
 | 3 | System cache | todo |
 | 4 | Config-flow classes (`ddr3.py`) | todo |
@@ -326,6 +334,13 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-23 — Step 1 done: `xlnx_ddr3_mig` (from the adapted Digilent `.prj`)
+  and `xlnx_clk_wiz` with a new `clk_200` output (CLKOUT4 divide 5, VCO
+  1000 MHz; the existing outputs are unchanged) both generate and synthesise
+  out of context with no errors or critical warnings. MIG OOC synthesis
+  estimate: 6,267 LUTs, 5,238 FFs, 0 BRAM. That is more than the 5,192 placed
+  LUTs of the DDR2 MIG + clock converter, so watch the budget in step 3. The IP
+  is now built on every embedded `make xilinx`, but nothing instantiates it yet.
 - 2026-09-23 — Step 0 done: CDMA removed from the embedded MBUS (4 masters,
   5 slaves). `simplyv.sv` keeps the CDMA block under `` `ifdef HPC `` instead of
   deleting it, because the HPC config still lists CDMA; embedded ties
