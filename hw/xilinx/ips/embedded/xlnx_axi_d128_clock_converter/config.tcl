@@ -1,0 +1,15 @@
+# Description: AXI Clock Converter - clock-domain crossing from the main clock
+#              domain to the DDR3 MIG ui_clk (81.25 MHz), at the MIG's native
+#              128-bit width
+
+create_ip -name axi_clock_converter -vendor xilinx.com -library ip -version 2.1 -module_name $::env(IP_NAME)
+
+set_property -dict [list \
+    CONFIG.ACLK_ASYNC {1} \
+    CONFIG.SYNCHRONIZATION_STAGES {8} \
+] [get_ips $::env(IP_NAME)]
+
+# Fixed to 128 bits
+set_property CONFIG.DATA_WIDTH  128                      [get_ips $::env(IP_NAME)]
+set_property CONFIG.ADDR_WIDTH  $::env(MBUS_ADDR_WIDTH)  [get_ips $::env(IP_NAME)]
+set_property CONFIG.ID_WIDTH    $::env(MBUS_ID_WIDTH)    [get_ips $::env(IP_NAME)]

@@ -57,6 +57,14 @@ vio_%:
 		-source ${XILINX_SCRIPTS_UTILS_ROOT}/open_hw_manager.tcl \
 		-source ${XILINX_SCRIPTS_UTILS_ROOT}/vio_reset.tcl -tclargs $@
 
+# DDR3 smoke test over jtag2axi (embedded profile, Arty A7-35T)
+DDR3_BASE ?= 0x10000000
+DDR3_SIZE ?= 0x10000000
+ddr3_test:
+	${XILINX_VIVADO_ENV} ${XILINX_VIVADO} \
+		-source ${XILINX_SCRIPTS_UTILS_ROOT}/open_hw_manager.tcl \
+		-source ${XILINX_SCRIPTS_UTILS_ROOT}/ddr3_test.tcl -tclargs ${DDR3_BASE} ${DDR3_SIZE}
+
 # Program the bitstream based on the SoC profile
 program_bitstream: program_bitstream_${SIMPLYV_PROFILE}
 
@@ -79,4 +87,4 @@ program_bitstream_hpc:
 	sudo ${XILINX_SCRIPTS_UTILS_ROOT}/pcie_hot_reset.sh ${PCIE_BDF}
 
 # PHONIES
-.PHONY: open_prj open_gui start_hw_server open_hw_manager open_ila program_bitstream program_bitstream_embedded program_bitstream_hpc
+.PHONY: open_prj open_gui start_hw_server open_hw_manager open_ila program_bitstream program_bitstream_embedded program_bitstream_hpc ddr3_test

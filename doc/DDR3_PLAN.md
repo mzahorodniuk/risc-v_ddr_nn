@@ -95,13 +95,38 @@ Generated MIG ports (from the step-1 stub): `ddr3_*` pins as listed in step 2,
 `ui_addn_clk_0..4` (usable for the fallback clocking), `app_sr/ref/zq_*`, and
 AXI4 `s_axi_*` with a 28-bit address, 128-bit data and 5-bit ID.
 
-### Current build (step 0 done: no CDMA, no DDR)
+### Current build (step 2 done: DDR3 on MBUS, no cache, no CDMA)
 
 ```
-LUTs 12,298 / 20,800 (59.1%)   BRAM 18.5/50   DSP 5/90
-WNS +12.305 ns   WHS -0.168 ns, 1 endpoint:
-  clint .../u_mtime_high/q_reg[4] -> cv32e40p .../int_controller_i/irq_q_reg[7]
+LUTs 19,577 / 20,800 (94.1%)   FF 18,458   BRAM 18.5/50   DSP 5/90
+MMCM 2 (clk_wiz + MIG)   PLL 1 (MIG)   BUFG 11   IDELAYCTRL 1
+WNS +1.316 ns (clk_20 +13.468, ui_clk +3.139, clk_200 +1.961)
+WHS -0.093 ns, 3 endpoints, all clk_20 -> CV32E40P:
+  mbus_xbar .../gen_master_slots[4].reg_slice_mi/r.r_pipe/m_payload_i_reg[10]
+      -> cv32e40p .../load_store_unit_i/rdata_q_reg[10]               -0.093
+  clint .../u_mtimecmp_low0/q_reg[8] -> .../int_controller_i/irq_q_reg[7]   -0.045
+  mbus_xbar .../gen_master_slots[3].reg_slice_mi/r.r_pipe/m_payload_i_reg[26]
+      -> cv32e40p .../prefetch_buffer_i/fifo_i/mem_q_reg[1][26]        -0.001
 ```
+
+Synthesis breakdown of the DDR3 wrapper: MIG 6,267, width converter 32→128 715,
+128-bit clock converter 536 (7,519 LUTs in total).
+
+**Root cause of every clk_20 hold violation (including the pre-existing CLINT one):**
+the core is built with `cv32e40p_sim_clock_gate.sv` (fetched by
+`hw/units/custom_cv32e40p/fetch_sources.sh`), whose header says it must not be
+used for FPGA synthesis. It is a latch plus an AND gate in fabric: clk_20 BUFG →
+LUT2 (`core_clock_gate_i`) → a second BUFG. The core's clock therefore arrives
+~1.2 ns after the rest of clk_20 (clock path skew +1.68 ns), and every path from
+MBUS or CLINT into the core needs ≥1.7 ns of routing to meet hold. The router pads
+most of them. The methodology DRC flags it as TIMING-14 "LUT on the clock tree".
+The fix is a clock gate for FPGA (a pass-through, as PULP does on Xilinx, or a
+BUFGCE) swapped in after the fetch, followed by a core IP rebuild. This is not
+done yet: it changes the upstream core flow, so it needs the owner's go-ahead.
+Expect more such paths as utilization rises in step 3.
+
+Step 0 build (no CDMA, no DDR): LUTs 12,298 (59.1%), BRAM 18.5, WNS +12.305 ns,
+WHS -0.168 ns (CLINT `u_mtime_high/q_reg[4]` → `irq_q_reg[7]` only).
 
 Before step 0 (commit `fbc2659`): LUTs 14,330 (68.9%), BRAM 21, WNS +10.048 ns,
 WHS -0.175 ns on the same CLINT path (`q_reg[16]`).
@@ -121,6 +146,10 @@ Expected with DDR3 + cache and no CDMA: ~19,800-21,300 LUTs, which is tight.
 Measured after step 0: removing CDMA saved 2,032 LUTs (not ~1,200), because the
 MBUS crossbar also lost one slave and one master port. That lowers the estimate to
 ~18,300-19,800.
+Measured after step 2: 19,577 placed LUTs already, without the cache. The cache
+replaces the 715-LUT width converter, which leaves roughly 1,900 LUTs for it
+(1,223 free + 715). That is very likely not enough for a 32 KiB System Cache, so
+expect to use the trim list below in step 3 (the PLIC alone is ~920).
 
 If the design does not fit, trim in this order:
 
@@ -136,7 +165,9 @@ If the design does not fit, trim in this order:
 | Template wrapper | `hw/xilinx/rtl/wrappers/ddr4_channel_wrapper.sv` (cache → clk conv → MIG, `ENABLE_CACHE` param) |
 | Template cache IP | `hw/xilinx/ips/hpc/xlnx_system_cache_ddr4ch1/config.tcl` (512-bit, 250 MHz, 32 KiB) |
 | Clock converter wrapper | `hw/xilinx/rtl/wrappers/axi_clock_converter_wrapper.sv` — has 32/64/512 cases only; **needs 128** + a `xlnx_axi_d128_clock_converter` IP |
-| DDR in top level | entirely inside `` `ifdef HPC `` in `hw/xilinx/rtl/simplyv.sv` (≈ lines 1033-1429); embedded needs its own |
+| DDR in top level | DDR4 inside `` `ifdef HPC `` in `hw/xilinx/rtl/simplyv.sv`; DDR3 (`ddr3_channel_0_wrapper_u`) in its `` `else `` branch at the end of the file, ports and `ddr3_calib_led_o` in the `` `ifdef EMBEDDED `` port list |
+| DDR3 wrapper | `hw/xilinx/rtl/wrappers/ddr3_channel_wrapper.sv`, port macro `hw/xilinx/rtl/headers/simplyv_ddr3.svh`, IPs `ips/embedded/xlnx_ddr3_mig`, `xlnx_axi_d128_clock_converter`, `xlnx_axi_dwidth_to128_converter` |
+| DDR3 smoke test | `make -C hw/xilinx ddr3_test` (`hw/xilinx/scripts/utils/ddr3_test.tcl`; `DDR3_BASE`/`DDR3_SIZE` overridable) |
 | CDMA / PLIC | CDMA under `` `ifdef HPC `` in `simplyv.sv` since step 0 (embedded ties its IRQ to 0); PLIC instantiated unconditionally |
 | Config class template | `config/simply_config/peripherals/ddr4.py` — `config_ip()` writes `CACHE_BASEADDR/HIGHADDR` into `xlnx_system_cache_ddr4ch<N>/config.tcl` |
 | Factory / board caps | `config/simply_config/factories/peripherals_factory.py`, `config/simply_config/general/env.py` (Arty lists no DDR4 channels) |
@@ -180,7 +211,7 @@ local commit per completed step, or per coherent sub-step.
 |---|---|---|
 | 0 | Remove CDMA | done |
 | 1 | MIG 7 Series IP alone | done |
-| 2 | DDR3 wrapper, no cache, on the bus | todo |
+| 2 | DDR3 wrapper, no cache, on the bus | done |
 | 3 | System cache | todo |
 | 4 | Config-flow classes (`ddr3.py`) | todo |
 | 5 | AE with data and weights in DDR | todo |
@@ -303,6 +334,17 @@ Known quirks:
   initialisation workaround is enough.
 - The device prints `"\n\r"` line endings.
 - `sw/SoC/lib/tinyio` is a submodule: `git submodule update --init sw/SoC/lib/tinyio`.
+- **Until step 4, build with `make -C hw/xilinx`, not `make xilinx`.** Step 2 added
+  `DDR3CH_0` by hand-editing generated files, and `make xilinx` (or `make config`)
+  regenerates them from the CSVs, silently dropping the DDR range. The hand edits:
+  `hw/xilinx/make/config.mk` (`MBUS_NUM_MI ?= 6`),
+  `hw/xilinx/rtl/generated/interconnects/mbus_interconnect.svinc` (declare
+  `MBUS_to_DDR3CH_0`, `CONCAT_AXI_SLAVES_ARRAY6` with it first), and the
+  **gitignored** `hw/xilinx/ips/common/xlnx_mbus_crossbar/config.tcl`
+  (`NUM_MI {6}`, `M05_A00_BASE_ADDR {0x10000000}`, `M05_A00_ADDR_WIDTH {28}`). The
+  crossbar edit is not in git: recreate it by hand after any `make config`. The
+  software side (`simplyv_conf.h`, linker script, `config/memory_map.csv`) has no
+  DDR entry yet.
 - `simplyv.sv` always instantiates `bram_u_1` even without BRAM_1 in the map;
   the "BlackBox bram_u_1 unconnected pin" critical warnings are harmless.
 - `program_bitstream` hangs at `program_hw_devices` while an OpenOCD from an
@@ -334,6 +376,22 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-23 — Step 2 done: DDR3 channel on MBUS at `0x1000_0000` (256 MiB),
+  32→128 width converter → 128-bit clock converter → MIG, no cache. MIG
+  `sys_clk_i` = `clk_100` and `clk_ref_i` = `clk_200` from `xlnx_clk_wiz`; the
+  MMCM → MIG MMCM cascade placed and routed without needing
+  `CLOCK_DEDICATED_ROUTE`. Calibration goes to LD0 green (F6). No GPIO bit was
+  added: all 4 GPIO inputs are switches, so that would need an IP width change.
+  Build: 19,577 LUTs (94.1%), WNS +1.316 ns, WHS −0.093 ns over 3 clk_20 → core
+  endpoints. All three come from the CV32E40P fabric clock gate (see §2); two are
+  new crossbar → core paths, the third is the known CLINT one. They are reviewed
+  and understood, not fixed. On the board, `make -C hw/xilinx ddr3_test` gives
+  **PASS, 92/92 words**: the first and last word, one word per address bit
+  (offsets 0x4 … 0x8000000, all written before any read-back, so aliasing would
+  show), and walking-1/walking-0 on all 32 data bits. Byte and halfword writes
+  over the debug module's system bus merge correctly (`0x1122ab44`,
+  `0xdeadbeef`). `hello_world` still stops at `_exit_wfi_ok` and prints
+  "Hello World!".
 - 2026-09-23 — Step 1 done: `xlnx_ddr3_mig` (from the adapted Digilent `.prj`)
   and `xlnx_clk_wiz` with a new `clk_200` output (CLKOUT4 divide 5, VCO
   1000 MHz; the existing outputs are unchanged) both generate and synthesise

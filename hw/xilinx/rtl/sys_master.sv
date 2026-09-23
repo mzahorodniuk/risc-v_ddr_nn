@@ -65,6 +65,7 @@ module sys_master # (
     output logic clk_50MHz_o,
     output logic clk_100MHz_o,
     output logic clk_250MHz_o,      // HPC ONLY
+    output logic clk_200MHz_o,      // EMBEDDED ONLY (DDR3 MIG IDELAYCTRL reference)
 
     // Output rsts for each clock domain (sync to the respective clock)
     output logic rstn_10MHz_o,
@@ -497,7 +498,8 @@ module sys_master # (
         .clk_100  ( clk_100MHz_o ),
         .clk_50   ( clk_50MHz_o  ),
         .clk_20   ( clk_20MHz_o  ),
-        .clk_10   ( clk_10MHz_o  )
+        .clk_10   ( clk_10MHz_o  ),
+        .clk_200  ( clk_200MHz_o )
     );
 
     // The JTAG2AXI ip is always built with a 32-bits DWIDTH. We use a DWIDTH

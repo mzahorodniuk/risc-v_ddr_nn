@@ -67,6 +67,8 @@ import simplyv_pkg::*;
 `ifdef HPC
     `include "simplyv_pcie.svh"
     `include "simplyv_ddr4.svh"
+`elsif EMBEDDED
+    `include "simplyv_ddr3.svh"
 `endif
 
 ///////////////////////
@@ -86,7 +88,12 @@ module simplyv (
 
         // GPIOs
         input  logic [GPIO_IN_WIDTH  -1 : 0]  gpio_in_i,
-        output logic [GPIO_OUT_WIDTH -1 : 0]  gpio_out_o
+        output logic [GPIO_OUT_WIDTH -1 : 0]  gpio_out_o,
+
+        // DDR3 calibration done (board LED)
+        output logic ddr3_calib_led_o,
+        // DDR3 channel 0 interface
+        `DEFINE_DDR3_PORTS
     `elsif HPC
         // DDR4 Channel 0 differential clock
         input logic clk_300mhz_0_p_i,
@@ -135,6 +142,7 @@ module simplyv (
     logic clk_MBUS_50MHz;
     logic clk_MBUS_100MHz;
     logic clk_MBUS_250MHz;      // HPC ONLY
+    logic clk_MBUS_200MHz;      // EMBEDDED ONLY (DDR3 MIG reference clock)
     // DDR4CH_x
     logic clk_DDR4CH_0_300MHz, clk_DDR4CH_1_300MHz;
     // Clint real-time clock
@@ -300,6 +308,7 @@ module simplyv (
         .clk_50MHz_o(clk_MBUS_50MHz),
         .clk_100MHz_o(clk_MBUS_100MHz),
         .clk_250MHz_o(clk_MBUS_250MHz),      // HPC ONLY
+        .clk_200MHz_o(clk_MBUS_200MHz),      // EMBEDDED ONLY
 
         // Output resets
         .rstn_10MHz_o(rstn_MBUS_10MHz),
@@ -1426,6 +1435,83 @@ module simplyv (
 `else // HPC not defined
     // Tie-off HLS interrupt line
     assign irq_hls_to_plic = '0;
+
+    ////////////////////
+    // DDR3 Channel 0 //
+    ////////////////////
+
+    // DDR3L on the Arty A7-35T, on MBUS. The wrapper crosses from the main
+    // clock domain to the MIG's own ui_clk internally.
+    ddr3_channel_wrapper # (
+        .ENABLE_CACHE       ( 0               ),
+        .LOCAL_DATA_WIDTH   ( MBUS_DATA_WIDTH ),
+        .LOCAL_ADDR_WIDTH   ( MBUS_ADDR_WIDTH ),
+        .LOCAL_ID_WIDTH     ( MBUS_ID_WIDTH   )
+    ) ddr3_channel_0_wrapper_u (
+        .clock_i                ( MBUS_clk          ),
+        .reset_ni               ( MBUS_rstn         ),
+        // MIG system and reference clocks
+        .sys_clk_i              ( clk_MBUS_100MHz   ),
+        .clk_ref_i              ( clk_MBUS_200MHz   ),
+        // Connect DDR3 channel 0
+        .ddr3_addr              ( ddr3_addr         ),
+        .ddr3_ba                ( ddr3_ba           ),
+        .ddr3_ras_n             ( ddr3_ras_n        ),
+        .ddr3_cas_n             ( ddr3_cas_n        ),
+        .ddr3_we_n              ( ddr3_we_n         ),
+        .ddr3_reset_n           ( ddr3_reset_n      ),
+        .ddr3_ck_p              ( ddr3_ck_p         ),
+        .ddr3_ck_n              ( ddr3_ck_n         ),
+        .ddr3_cke               ( ddr3_cke          ),
+        .ddr3_cs_n              ( ddr3_cs_n         ),
+        .ddr3_dm                ( ddr3_dm           ),
+        .ddr3_odt               ( ddr3_odt          ),
+        .ddr3_dq                ( ddr3_dq           ),
+        .ddr3_dqs_p             ( ddr3_dqs_p        ),
+        .ddr3_dqs_n             ( ddr3_dqs_n        ),
+        // Calibration status
+        .init_calib_complete_o  ( ddr3_calib_led_o  ),
+        // Slave interface
+        .s_axi_awid           ( MBUS_to_DDR3CH_0_axi_awid     ),
+        .s_axi_awaddr         ( MBUS_to_DDR3CH_0_axi_awaddr   ),
+        .s_axi_awlen          ( MBUS_to_DDR3CH_0_axi_awlen    ),
+        .s_axi_awsize         ( MBUS_to_DDR3CH_0_axi_awsize   ),
+        .s_axi_awburst        ( MBUS_to_DDR3CH_0_axi_awburst  ),
+        .s_axi_awlock         ( MBUS_to_DDR3CH_0_axi_awlock   ),
+        .s_axi_awcache        ( MBUS_to_DDR3CH_0_axi_awcache  ),
+        .s_axi_awprot         ( MBUS_to_DDR3CH_0_axi_awprot   ),
+        .s_axi_awregion       ( MBUS_to_DDR3CH_0_axi_awregion ),
+        .s_axi_awqos          ( MBUS_to_DDR3CH_0_axi_awqos    ),
+        .s_axi_awvalid        ( MBUS_to_DDR3CH_0_axi_awvalid  ),
+        .s_axi_awready        ( MBUS_to_DDR3CH_0_axi_awready  ),
+        .s_axi_wdata          ( MBUS_to_DDR3CH_0_axi_wdata    ),
+        .s_axi_wstrb          ( MBUS_to_DDR3CH_0_axi_wstrb    ),
+        .s_axi_wlast          ( MBUS_to_DDR3CH_0_axi_wlast    ),
+        .s_axi_wvalid         ( MBUS_to_DDR3CH_0_axi_wvalid   ),
+        .s_axi_wready         ( MBUS_to_DDR3CH_0_axi_wready   ),
+        .s_axi_bid            ( MBUS_to_DDR3CH_0_axi_bid      ),
+        .s_axi_bresp          ( MBUS_to_DDR3CH_0_axi_bresp    ),
+        .s_axi_bvalid         ( MBUS_to_DDR3CH_0_axi_bvalid   ),
+        .s_axi_bready         ( MBUS_to_DDR3CH_0_axi_bready   ),
+        .s_axi_arid           ( MBUS_to_DDR3CH_0_axi_arid     ),
+        .s_axi_araddr         ( MBUS_to_DDR3CH_0_axi_araddr   ),
+        .s_axi_arlen          ( MBUS_to_DDR3CH_0_axi_arlen    ),
+        .s_axi_arsize         ( MBUS_to_DDR3CH_0_axi_arsize   ),
+        .s_axi_arburst        ( MBUS_to_DDR3CH_0_axi_arburst  ),
+        .s_axi_arlock         ( MBUS_to_DDR3CH_0_axi_arlock   ),
+        .s_axi_arcache        ( MBUS_to_DDR3CH_0_axi_arcache  ),
+        .s_axi_arprot         ( MBUS_to_DDR3CH_0_axi_arprot   ),
+        .s_axi_arregion       ( MBUS_to_DDR3CH_0_axi_arregion ),
+        .s_axi_arqos          ( MBUS_to_DDR3CH_0_axi_arqos    ),
+        .s_axi_arvalid        ( MBUS_to_DDR3CH_0_axi_arvalid  ),
+        .s_axi_arready        ( MBUS_to_DDR3CH_0_axi_arready  ),
+        .s_axi_rid            ( MBUS_to_DDR3CH_0_axi_rid      ),
+        .s_axi_rdata          ( MBUS_to_DDR3CH_0_axi_rdata    ),
+        .s_axi_rresp          ( MBUS_to_DDR3CH_0_axi_rresp    ),
+        .s_axi_rlast          ( MBUS_to_DDR3CH_0_axi_rlast    ),
+        .s_axi_rvalid         ( MBUS_to_DDR3CH_0_axi_rvalid   ),
+        .s_axi_rready         ( MBUS_to_DDR3CH_0_axi_rready   )
+    );
 `endif // HPC not defined
 
 
