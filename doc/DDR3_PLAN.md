@@ -153,9 +153,30 @@ expect to use the trim list below in step 3 (the PLIC alone is ~920).
 
 If the design does not fit, trim in this order:
 
-1. cache 32 → 16 KiB
+1. cache 32 → 16 KiB (**not possible**: 32 KiB is the System Cache v5.0 minimum)
 2. remove the PLIC
 3. remove the PBUS timers and GPIO
+
+Step-3 measurements (post-synthesis, from the step-2 build unless noted):
+
+```
+System Cache 32 KiB, 128-bit, tag/LRU in BRAM (OOC)   3,707 LUT  11 BRAM36
+  (tag/LRU in LUTRAM: 3,852; 1,618 LUTs are SRLs in either case)
+PLIC 978   TIM_0 296   TIM_1 296   GPIO in 125   GPIO out 64
+PBUS xbar 226   axi4-to-lite 406   PBUS clk conv 400   UART 101
+MBUS xbar 1,929   debug module 1,836   CV32E40P 4,477   jtag_axi 700
+MIG 4 bank machines 6,267  ->  2 bank machines 5,991 (OOC)
+```
+
+Budget from the placed step-2 build (19,577):
+
+```
++ cache 3,707 - width converter 715           22,569  108%
+- PLIC                                        21,591  104%
+- timers, GPIO, part of PBUS xbar            ~20,710  99.6%
+- MIG 2 bank machines                        ~20,430  98.2%
+- jtag_axi (loses ddr3_test / jtag2axi load) ~19,730  94.9%
+```
 
 ### Where things live in the tree
 
@@ -212,7 +233,7 @@ local commit per completed step, or per coherent sub-step.
 | 0 | Remove CDMA | done |
 | 1 | MIG 7 Series IP alone | done |
 | 2 | DDR3 wrapper, no cache, on the bus | done |
-| 3 | System cache | todo |
+| 3 | System cache | blocked: does not fit, owner decision needed (see Log) |
 | 4 | Config-flow classes (`ddr3.py`) | todo |
 | 5 | AE with data and weights in DDR | todo |
 
@@ -376,6 +397,17 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-23 — Step 3 **blocked**. `xlnx_system_cache_ddr3ch0` (32 KiB, 2-way,
+  32 B lines, 20 MHz, S0 32-bit, M0 128-bit, exclusive off, tag/LRU in BRAM)
+  generates and synthesises out of context at 3,707 LUTs. With the trim list
+  applied, the design still lands at ~99.6% LUTs (see the budget in §2): the
+  16 KiB option does not exist, and the System Cache cannot be made smaller
+  (internal data width 32/64 fails synthesis inside the IP, transaction queues
+  have a 16/16 minimum). Needs an owner decision; nothing was trimmed yet. The
+  cache IP config and the `with_cache` branch of `ddr3_channel_wrapper.sv` are
+  in the working tree, uncommitted and not yet elaborated in a full build.
+  Meanwhile `sw/SoC/examples/ddr_memtest` (`d60d86f`) passed on the step-2
+  build: 0 errors, uncached ~111 cycles/word write, ~252 cycles/word read+check.
 - 2026-09-23 — Step 2 done: DDR3 channel on MBUS at `0x1000_0000` (256 MiB),
   32→128 width converter → 128-bit clock converter → MIG, no cache. MIG
   `sys_clk_i` = `clk_100` and `clk_ref_i` = `clk_200` from `xlnx_clk_wiz`; the
