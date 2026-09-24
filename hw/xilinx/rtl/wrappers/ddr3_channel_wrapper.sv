@@ -84,7 +84,105 @@ module ddr3_channel_wrapper # (
     generate
     if (ENABLE_CACHE == 1) begin : with_cache
 
-        initial $error("ddr3_channel_wrapper: ENABLE_CACHE=1 is not supported yet");
+        // Tie-off
+        logic  [31 : 0] s_axi_awuser;
+        logic  [31 : 0] s_axi_aruser;
+        assign s_axi_awuser = '0;
+        assign s_axi_aruser = '0;
+
+        // The cache master has no region signals
+        assign to_clk_conv_axi_awregion = '0;
+        assign to_clk_conv_axi_arregion = '0;
+
+        // AxCACHE: the System Cache only allocates for modifiable transactions
+        // and passes everything else through uncached. The CV32E40P AXI bridge
+        // (custom_axi_from_mem) presents AxCACHE = 0000 (device, non-bufferable),
+        // so as-is nothing would ever be cached. DDR3 is plain memory with no side
+        // effects, and every master reaches it through this one cache, so mark
+        // all accesses write-back, read- and write-allocate.
+        localparam logic [3:0] DDR3_AXCACHE = 4'b1111;
+
+        xlnx_system_cache_ddr3ch0 xlnx_system_cache_ddr3ch0_u (
+            .ACLK               ( clock_i                 ),
+            .ARESETN            ( reset_ni                ),
+            .Initializing       ( /* empty */             ),
+            .S0_AXI_GEN_AWID     ( s_axi_awid              ),
+            .S0_AXI_GEN_AWADDR   ( s_axi_awaddr            ),
+            .S0_AXI_GEN_AWLEN    ( s_axi_awlen             ),
+            .S0_AXI_GEN_AWSIZE   ( s_axi_awsize            ),
+            .S0_AXI_GEN_AWBURST  ( s_axi_awburst           ),
+            .S0_AXI_GEN_AWLOCK   ( s_axi_awlock            ),
+            .S0_AXI_GEN_AWCACHE  ( DDR3_AXCACHE            ),
+            .S0_AXI_GEN_AWPROT   ( s_axi_awprot            ),
+            .S0_AXI_GEN_AWQOS    ( s_axi_awqos             ),
+            .S0_AXI_GEN_AWVALID  ( s_axi_awvalid           ),
+            .S0_AXI_GEN_AWREADY  ( s_axi_awready           ),
+            .S0_AXI_GEN_AWUSER   ( s_axi_awuser            ),
+            .S0_AXI_GEN_WDATA    ( s_axi_wdata             ),
+            .S0_AXI_GEN_WSTRB    ( s_axi_wstrb             ),
+            .S0_AXI_GEN_WLAST    ( s_axi_wlast             ),
+            .S0_AXI_GEN_WVALID   ( s_axi_wvalid            ),
+            .S0_AXI_GEN_WREADY   ( s_axi_wready            ),
+            .S0_AXI_GEN_BRESP    ( s_axi_bresp             ),
+            .S0_AXI_GEN_BID      ( s_axi_bid               ),
+            .S0_AXI_GEN_BVALID   ( s_axi_bvalid            ),
+            .S0_AXI_GEN_BREADY   ( s_axi_bready            ),
+            .S0_AXI_GEN_ARID     ( s_axi_arid              ),
+            .S0_AXI_GEN_ARADDR   ( s_axi_araddr            ),
+            .S0_AXI_GEN_ARLEN    ( s_axi_arlen             ),
+            .S0_AXI_GEN_ARSIZE   ( s_axi_arsize            ),
+            .S0_AXI_GEN_ARBURST  ( s_axi_arburst           ),
+            .S0_AXI_GEN_ARLOCK   ( s_axi_arlock            ),
+            .S0_AXI_GEN_ARCACHE  ( DDR3_AXCACHE            ),
+            .S0_AXI_GEN_ARPROT   ( s_axi_arprot            ),
+            .S0_AXI_GEN_ARQOS    ( s_axi_arqos             ),
+            .S0_AXI_GEN_ARVALID  ( s_axi_arvalid           ),
+            .S0_AXI_GEN_ARREADY  ( s_axi_arready           ),
+            .S0_AXI_GEN_ARUSER   ( s_axi_aruser            ),
+            .S0_AXI_GEN_RID      ( s_axi_rid               ),
+            .S0_AXI_GEN_RDATA    ( s_axi_rdata             ),
+            .S0_AXI_GEN_RRESP    ( s_axi_rresp             ),
+            .S0_AXI_GEN_RLAST    ( s_axi_rlast             ),
+            .S0_AXI_GEN_RVALID   ( s_axi_rvalid            ),
+            .S0_AXI_GEN_RREADY   ( s_axi_rready            ),
+            .M0_AXI_AWID         ( to_clk_conv_axi_awid    ),
+            .M0_AXI_AWADDR       ( to_clk_conv_axi_awaddr  ),
+            .M0_AXI_AWLEN        ( to_clk_conv_axi_awlen   ),
+            .M0_AXI_AWSIZE       ( to_clk_conv_axi_awsize  ),
+            .M0_AXI_AWBURST      ( to_clk_conv_axi_awburst ),
+            .M0_AXI_AWLOCK       ( to_clk_conv_axi_awlock  ),
+            .M0_AXI_AWCACHE      ( to_clk_conv_axi_awcache ),
+            .M0_AXI_AWPROT       ( to_clk_conv_axi_awprot  ),
+            .M0_AXI_AWQOS        ( to_clk_conv_axi_awqos   ),
+            .M0_AXI_AWVALID      ( to_clk_conv_axi_awvalid ),
+            .M0_AXI_AWREADY      ( to_clk_conv_axi_awready ),
+            .M0_AXI_WDATA        ( to_clk_conv_axi_wdata   ),
+            .M0_AXI_WSTRB        ( to_clk_conv_axi_wstrb   ),
+            .M0_AXI_WLAST        ( to_clk_conv_axi_wlast   ),
+            .M0_AXI_WVALID       ( to_clk_conv_axi_wvalid  ),
+            .M0_AXI_WREADY       ( to_clk_conv_axi_wready  ),
+            .M0_AXI_BRESP        ( to_clk_conv_axi_bresp   ),
+            .M0_AXI_BID          ( to_clk_conv_axi_bid     ),
+            .M0_AXI_BVALID       ( to_clk_conv_axi_bvalid  ),
+            .M0_AXI_BREADY       ( to_clk_conv_axi_bready  ),
+            .M0_AXI_ARID         ( to_clk_conv_axi_arid    ),
+            .M0_AXI_ARADDR       ( to_clk_conv_axi_araddr  ),
+            .M0_AXI_ARLEN        ( to_clk_conv_axi_arlen   ),
+            .M0_AXI_ARSIZE       ( to_clk_conv_axi_arsize  ),
+            .M0_AXI_ARBURST      ( to_clk_conv_axi_arburst ),
+            .M0_AXI_ARLOCK       ( to_clk_conv_axi_arlock  ),
+            .M0_AXI_ARCACHE      ( to_clk_conv_axi_arcache ),
+            .M0_AXI_ARPROT       ( to_clk_conv_axi_arprot  ),
+            .M0_AXI_ARQOS        ( to_clk_conv_axi_arqos   ),
+            .M0_AXI_ARVALID      ( to_clk_conv_axi_arvalid ),
+            .M0_AXI_ARREADY      ( to_clk_conv_axi_arready ),
+            .M0_AXI_RID          ( to_clk_conv_axi_rid     ),
+            .M0_AXI_RDATA        ( to_clk_conv_axi_rdata   ),
+            .M0_AXI_RRESP        ( to_clk_conv_axi_rresp   ),
+            .M0_AXI_RLAST        ( to_clk_conv_axi_rlast   ),
+            .M0_AXI_RVALID       ( to_clk_conv_axi_rvalid  ),
+            .M0_AXI_RREADY       ( to_clk_conv_axi_rready  )
+        );
 
     end else begin : no_cache
 

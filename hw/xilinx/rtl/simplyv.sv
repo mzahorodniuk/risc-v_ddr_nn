@@ -1443,7 +1443,7 @@ module simplyv (
     // DDR3L on the Arty A7-35T, on MBUS. The wrapper crosses from the main
     // clock domain to the MIG's own ui_clk internally.
     ddr3_channel_wrapper # (
-        .ENABLE_CACHE       ( 0               ),
+        .ENABLE_CACHE       ( 1               ),
         .LOCAL_DATA_WIDTH   ( MBUS_DATA_WIDTH ),
         .LOCAL_ADDR_WIDTH   ( MBUS_ADDR_WIDTH ),
         .LOCAL_ID_WIDTH     ( MBUS_ID_WIDTH   )
