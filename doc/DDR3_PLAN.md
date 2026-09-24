@@ -397,6 +397,26 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-24 — AE on DDR3 without a cache, on the step-2 build (owner asked to
+  test the network with its data in DRAM while step 3 is blocked). `ae_common`
+  and `ae_opt` were copied verbatim from `~/simplyv-plain`; `ae_opt_ddr` is the
+  same code, linked with `-fdata-sections` and `ae_opt_ddr/ddr.ld` so that the
+  quantized weights, biases and multipliers plus the 8 golden input windows
+  (13.6 KB) sit in DDR3 at `0x1000_0000` and GDB `load` writes them there.
+  Code, stack, activations and expected outputs stay in BRAM. Results over the
+  8 golden windows, both bit-exact:
+
+  ```
+                   feature   inference   total/window
+  ae_opt (BRAM)    103,419     63,813     167,232   = Nexys reference, exactly
+  ae_opt_ddr       116,013     96,568     212,581   +27.1%
+  ```
+
+  Feature extraction reads the 624 input samples once (+12,594 cycles).
+  Inference reads ~1,650 weights, biases and multipliers (+32,755 cycles). Both
+  work out to about **+20 cycles per DDR load** compared with BRAM, far less than
+  the memtest loop suggested (its 111/252 cycles per word are mostly loop and
+  call overhead).
 - 2026-09-23 — Step 3 **blocked**. `xlnx_system_cache_ddr3ch0` (32 KiB, 2-way,
   32 B lines, 20 MHz, S0 32-bit, M0 128-bit, exclusive off, tag/LRU in BRAM)
   generates and synthesises out of context at 3,707 LUTs. With the trim list
