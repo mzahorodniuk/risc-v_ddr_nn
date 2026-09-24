@@ -49,10 +49,10 @@ LIB_INC_LIST     = $(LIB_INC_TINYIO) $(LIB_INC_SIMPLYV)
 
 include $(SW_ROOT)/SoC/common/config.mk
 
-# Link the network and input into DDR3 (see ddr.ld). -fdata-sections gives every
-# array its own .rodata.<name> input section, which ddr.ld picks by name.
+# Link the network and input into DDR3 (see ../ae_common/ae_ddr.ld). -fdata-sections gives every
+# array its own .rodata.<name> input section, which ae_ddr.ld picks by name.
 CFLAGS  += -fdata-sections
-LDFLAGS += -T$(CURDIR)/ddr.ld
+LDFLAGS += -T$(CURDIR)/../ae_common/ae_ddr.ld
 # The .bin is a flat image from address 0: with .ddr at 0x1000_0000 it would be
 # 256 MiB. Leave .ddr out of it; GDB loads the ELF, which does contain it.
 OBJCOPY += -R .ddr

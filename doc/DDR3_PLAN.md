@@ -262,7 +262,7 @@ local commit per completed step, or per coherent sub-step.
 | 2 | DDR3 wrapper, no cache, on the bus | done |
 | 3 | System cache | done |
 | 4 | Config-flow classes (`ddr3.py`) | done |
-| 5 | AE with data and weights in DDR | in progress (`ae_opt_ddr` done; full ride and cold-cache/miss bench to do) |
+| 5 | AE with data and weights in DDR | done (`ae_opt_ddr`, `ae_ride` full dataset at hop 104 and 10); optional: cache hit/miss latency microbench |
 
 ### Step 0 — Remove CDMA
 
@@ -428,6 +428,31 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-24 — Full dataset in DDR3 (`ae_ride`, cache bitstream). The owner
+  asked for hop 10 as well as the Nexys hop 104. `sw/host/ae_ride_export.py`
+  (run with `~/maintenance_prediction/.venv`) packs all 20 rides (FHI 1-10,
+  FHI-BREAK 1-10, 228,515 samples) plus the expected score of every window.
+  The scores come from the Python reference's own slicing, `fixed_features` and
+  `int_forward`, after checking that `build()` reproduces `weights_i12.h`
+  exactly; the 8 `golden.h` windows reappear with identical scores in the
+  hop-104 export. `make -C sw/SoC/examples/ae_ride run HOP=<n>` loads the ELF
+  and `restore`s the blob to `0x1010_0000`, and the device walks every window in
+  place and compares every score.
+
+  ```
+  hop   windows   feature   inference   total/window   min/max           matching   wall
+  104    2,166    106,203     70,566      176,769      175,390/178,324     2,166     41 s
+   10   22,446    106,100     70,565      176,665      175,173/178,389    22,446    222 s
+  ```
+
+  Both bit-exact. The healthy rides average scores of 8,751-11,082 (hop 104)
+  and the faulty ones 14,658-21,534, so they separate on the device. The ride
+  is ~45x the cache, yet the cost is within 0.1% of the all-resident
+  `ae_opt_ddr` (176,483) and +5.7% over BRAM, and the first (cold) window
+  costs the same as the average. For this workload the miss penalty is
+  negligible (a window spans only 39 lines of 32 B); the remaining DDR overhead
+  is the ~4 extra cycles per load on hits. Nexys reference for comparison:
+  `ae_stream` over UART 182,756 cycles/window (BRAM + ring copy).
 - 2026-09-24 — **Steps 3 and 4 done.** Correction first: the 2026-09-23 "blocked"
   verdict was wrong. The trial build with `ENABLE_CACHE=1` and nothing trimmed
   placed and routed at 93.6% of slices; my budget had compared the LUT function
@@ -471,7 +496,7 @@ Known quirks:
 - 2026-09-24 — AE on DDR3 without a cache, on the step-2 build (owner asked to
   test the network with its data in DRAM while step 3 is blocked). `ae_common`
   and `ae_opt` were copied verbatim from `~/simplyv-plain`; `ae_opt_ddr` is the
-  same code, linked with `-fdata-sections` and `ae_opt_ddr/ddr.ld` so that the
+  same code, linked with `-fdata-sections` and `ae_common/ae_ddr.ld` so that the
   quantized weights, biases and multipliers plus the 8 golden input windows
   (13.6 KB) sit in DDR3 at `0x1000_0000` and GDB `load` writes them there.
   Code, stack, activations and expected outputs stay in BRAM. Results over the
