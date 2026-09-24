@@ -112,11 +112,15 @@ Bitstreams kept (gitignored): `hw/xilinx/build_step2_nocache/`,
 `hw/xilinx/build_step3_cache_axcache/` (current). Program one with
 `XILINX_BITSTREAM=<dir>/simplyv.bit XILINX_PROBE_LTX=<dir>/simplyv.ltx make -C hw/xilinx program_bitstream`.
 
-**Note on "Slice LUTs" over 100%:** the utilization report counts LUT *functions*;
-Vivado packs two 5-input functions into one LUT6 site (4,480 sites use both O5 and
-O6 here). The physical limit is the slice count. The step-3 analysis below that
-concluded "does not fit" compared the LUT function count against 20,800 and was
-wrong; the design with the cache places and routes at 93.6% of slices.
+**Note on "Slice LUTs" over 100%:** the cache builds use 22,334 physical LUT
+sites, more than the 20,800 of the XC7A35T datasheet. (An earlier version of this
+note blamed LUT-function counting; that was wrong.) They place and route because
+Vivado's xc7a35t model exposes 8,150 slices = 32,600 LUT sites, the capacity of
+the XC7A50T, which shares the die. There is no over-utilization warning or DRC
+error, and the bitstream works on the board. This relies on tool behaviour the
+datasheet does not guarantee; see `doc/STAGE1_RESULTS.md` §7.1. The step-3
+"does not fit" verdict compared against the datasheet 20,800 and did not know
+this.
 
 Step 2 build (DDR3, no cache):
 

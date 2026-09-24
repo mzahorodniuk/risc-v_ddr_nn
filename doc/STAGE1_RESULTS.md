@@ -61,8 +61,10 @@ For comparison, same workload:
 - Every configuration keeps up with the 416 Hz sensor at **hop ≥ 4** (hop ≥ 5
   if the network is in uncached DDR), so the deployed hop of 104 and the tested
   hop of 10 are both real-time.
-- Area: 93.6% of slices, 59% of BRAM, 5 DSP. The DDR3 channel with the cache
-  takes 44% of the LUT functions.
+- Area: 22,334 LUTs, above the XC7A35T datasheet's 20,800; Vivado places the
+  design on the shared XC7A50T die (7,626 of 8,150 slices) without warnings
+  (§7.1). 59% of BRAM, 5 DSP. The DDR3 channel with the cache takes 44% of the
+  LUTs.
 - Open issue: hold timing fails on 3 paths into the CPU. The cause is the core's
   simulation-only clock gate, not the memory system (§7).
 
@@ -306,7 +308,7 @@ the gap to hop 1. That is the motivation for Stage 2: take compute off the core.
 
 ### 7.1 Utilization per build (placed)
 
-| Build | Slices (of 8,150) | LUT functions* | FF | BRAM36 (of 50) | DSP |
+| Build | Slices (of 8,150) | LUTs* (datasheet: 20,800) | FF | BRAM36 (of 50) | DSP |
 |---|---|---|---|---|---|
 | before this work (with CDMA, no DDR) | — | 14,330 | — | 21 | 5 |
 | no CDMA, no DDR | — | 12,298 | — | 18.5 | 5 |
@@ -314,13 +316,18 @@ the gap to hop 1. That is the motivation for Stage 2: take compute off the core.
 | cache bypassed | 7,608 (93.4%) | 22,335 | 19,608 | 29.5 | 5 |
 | cached | 7,626 (93.6%) | 22,334 | 19,597 | 29.5 | 5 |
 
-\* "Slice LUTs" in the Vivado report counts LUT functions, and two 5-input
-functions can share one LUT6 site. The count can therefore exceed the 20,800
-sites (107% here) on a legal, routed design. Slices are the physical limit.
+\* Physical LUT6 sites (logic + LUTRAM + SRL). The cache builds use
+**22,334, i.e. 107% of the 20,800 LUTs the XC7A35T datasheet specifies**. The
+design still places and routes: Vivado's device model for the xc7a35t exposes
+8,150 slices (32,600 LUT sites), the capacity of the XC7A50T, which shares the
+same die. It raised no over-utilization warning or DRC error, wrote the
+bitstream, and the bitstream passes every test on the board. This relies on
+tool behaviour the datasheet does not guarantee. Staying within 20,800 would
+mean removing ~1,550 LUTs, e.g. the PLIC (916) and both PBUS timers (580).
 
 ### 7.2 Per block, cached build (placed)
 
-| Block | LUT functions | of which LUTRAM / SRL | FF | BRAM36 |
+| Block | LUTs | of which LUTRAM / SRL | FF | BRAM36 |
 |---|---|---|---|---|
 | DDR3 channel | 9,792 | 820 / 1,656 | 8,651 | 11 |
 |   MIG 7 Series | 5,867 | 450 / 214 | 5,084 | 0 |
@@ -337,7 +344,7 @@ sites (107% here) on a legal, routed design. Slices are the physical limit.
 | debug hub + VIO | 577 | 24 / 0 | 998 | 0 |
 | BRAM_0 controller | 214 | 4 / 1 | 110 | 16 |
 
-The width converter the cache replaced was 715 LUT functions (synthesis).
+The width converter the cache replaced was 715 LUTs (synthesis).
 System Cache limits found: the minimum size is 32 KiB, an internal data width
 below the 128-bit M0 width fails synthesis inside the IP, and both transaction
 queues have a minimum of 16.
@@ -380,6 +387,8 @@ rebuild the core IP.
 ## 9. Known issues and limitations
 
 - Hold timing (§7.3): 3 endpoints, core clock gate. Not fixed, by decision.
+- LUT usage (§7.1) exceeds the XC7A35T datasheet figure; it relies on Vivado
+  placing onto the shared XC7A50T die.
 - AxCACHE loop in `custom_axi_from_mem` (§6.2): worked around in the DDR3
   wrapper, not fixed at the source.
 - `.bss` is never zeroed by the startup code; programs initialise their globals
