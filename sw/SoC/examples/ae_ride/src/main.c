@@ -14,9 +14,9 @@
 //   Windows follow the reference's get_window_slices_from_sample(): they start
 //   at 0, hop, 2*hop, ... and never cross the end of a ride.
 //
-//   The network is linked into DDR3 as well (../ae_common/ae_ddr.ld), so all
-//   data comes from DDR: through the System Cache or not, depending on the
-//   bitstream. The ride (1.4 MB) is ~45x the 32 KiB cache, so unlike ae_opt_ddr
+//   The network is linked into DDR3 as well (../ae_common/ae_ddr.ld) unless
+//   built with WEIGHTS=bram, so by default all data comes from DDR: through the
+//   System Cache or not, depending on the bitstream. The ride (1.4 MB) is ~45x the 32 KiB cache, so unlike ae_opt_ddr
 //   this also measures misses. Cycles are counted per window around
 //   extract_features() + infer(), as in ae_opt.
 
@@ -71,8 +71,13 @@ int main(void)
     const int32_t *expected     = (const int32_t *)(RIDE_BASE + hdr->scores_offset);
     const uint32_t hop          = hdr->hop;
 
-    printf("blob 0x%08x: hop %u, %u rides, %u windows\n\r\n\r",
+    printf("blob 0x%08x: hop %u, %u rides, %u windows\n\r",
            RIDE_BASE, hop, hdr->n_rides, hdr->n_windows);
+#ifdef AE_WEIGHTS_IN_DDR
+    printf("network in DDR3 at 0x%08x\n\r\n\r", (uint32_t)ae_qw0);
+#else
+    printf("network in BRAM at 0x%08x\n\r\n\r", (uint32_t)ae_qw0);
+#endif
     printf("ride            windows  mean score   feat cyc   inf cyc\n\r");
 
     uint32_t w = 0, bad = 0;

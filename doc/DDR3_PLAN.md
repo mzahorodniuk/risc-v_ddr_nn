@@ -428,6 +428,16 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-24 — Stage 1 declared done by the owner; profiled and documented in
+  **`doc/STAGE1_RESULTS.md`** (the reference for all Stage 1 numbers). The owner
+  set the default system: network and input data in DDR3 behind the cache
+  (`ae_ride WEIGHTS=ddr`, `ENABLE_CACHE=1`). Added `sw/SoC/examples/mem_lat`
+  (cycles per access) and `ae_ride WEIGHTS=bram|ddr`. The full matrix was run on
+  all three bitstreams and repeated on the cached one (identical to within 2
+  cycles). Main figures: 176,769 cycles/window for the Stage 1 system (+5.7% over
+  BRAM; uncached 212,744); load cost vs BRAM: hit +5.1, miss +11.1, dirty miss
+  +12.6, uncached +21.2, cache bypassed +29.2 cycles. Store misses allocate, and
+  write-backs are almost free.
 - 2026-09-24 — Full dataset in DDR3 (`ae_ride`, cache bitstream). The owner
   asked for hop 10 as well as the Nexys hop 104. `sw/host/ae_ride_export.py`
   (run with `~/maintenance_prediction/.venv`) packs all 20 rides (FHI 1-10,

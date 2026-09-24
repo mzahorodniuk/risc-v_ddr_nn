@@ -49,13 +49,21 @@ LIB_INC_LIST     = $(LIB_INC_TINYIO) $(LIB_INC_SIMPLYV)
 
 include $(SW_ROOT)/SoC/common/config.mk
 
-# Link the network and input into DDR3 (see ../ae_common/ae_ddr.ld). -fdata-sections gives every
-# array its own .rodata.<name> input section, which ae_ddr.ld picks by name.
-CFLAGS  += -fdata-sections
+# Where the network lives: WEIGHTS=ddr (default) links it into DDR3 (see
+# ../ae_common/ae_ddr.ld), WEIGHTS=bram leaves it in BRAM. The ride is in DDR3
+# either way. Run `make clean` when switching.
+WEIGHTS ?= ddr
+ifeq ($(WEIGHTS),ddr)
+# -fdata-sections gives every array its own .rodata.<name> input section,
+# which ae_ddr.ld picks by name
+CFLAGS  += -fdata-sections -DAE_WEIGHTS_IN_DDR=1
 LDFLAGS += -T$(CURDIR)/../ae_common/ae_ddr.ld
 # The .bin is a flat image from address 0: with .ddr at 0x1000_0000 it would be
 # 256 MiB. Leave .ddr out of it; GDB loads the ELF, which does contain it.
 OBJCOPY += -R .ddr
+else ifneq ($(WEIGHTS),bram)
+$(error WEIGHTS must be ddr or bram)
+endif
 
 # Ride blob in DDR3, loaded by GDB (see `run`). It must not overlap .ddr (the
 # network, ~4 KB at 0x1000_0000).
