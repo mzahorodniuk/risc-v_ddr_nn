@@ -88,12 +88,16 @@ module simplyv (
 
         // GPIOs
         input  logic [GPIO_IN_WIDTH  -1 : 0]  gpio_in_i,
-        output logic [GPIO_OUT_WIDTH -1 : 0]  gpio_out_o,
-
+        output logic [GPIO_OUT_WIDTH -1 : 0]  gpio_out_o
+    // DDR3 channel 0, only when the config flow maps DDR3CH_0 (its own clock
+    // domain makes it emit the DDR3CH_0_HAS_CLOCK_DOMAIN define)
+    `ifdef DDR3CH_0_HAS_CLOCK_DOMAIN
+        ,
         // DDR3 calibration done (board LED)
         output logic ddr3_calib_led_o,
         // DDR3 channel 0 interface
         `DEFINE_DDR3_PORTS
+    `endif
     `elsif HPC
         // DDR4 Channel 0 differential clock
         input logic clk_300mhz_0_p_i,
@@ -1436,6 +1440,7 @@ module simplyv (
     // Tie-off HLS interrupt line
     assign irq_hls_to_plic = '0;
 
+`ifdef DDR3CH_0_HAS_CLOCK_DOMAIN
     ////////////////////
     // DDR3 Channel 0 //
     ////////////////////
@@ -1512,6 +1517,7 @@ module simplyv (
         .s_axi_rvalid         ( MBUS_to_DDR3CH_0_axi_rvalid   ),
         .s_axi_rready         ( MBUS_to_DDR3CH_0_axi_rready   )
     );
+`endif // DDR3CH_0_HAS_CLOCK_DOMAIN
 `endif // HPC not defined
 
 

@@ -68,6 +68,17 @@ class Env(metaclass=Singleton):
 				assert False, f"BOARD CONFIGURATION CHANGED DURING EXECUTION: {self._board}"
 
 
+	# DDR3 channels (MIG 7 Series, embedded profile)
+	def get_supp_ddr3_chs(self) -> list[int] | None:
+		match self._board:
+			case "Arty-A7-35T-Master":
+				return [0]
+			case "Nexys-A7-100T-Master" | "Nexys-A7-50T-Master" | "au250" | "au280" | "au50":
+				return []
+			case _:
+				assert False, f"BOARD CONFIGURATION CHANGED DURING EXECUTION: {self._board}"
+
+
 	def get_supp_hbm(self) -> bool | None:
 		match self._board:
 			case "Nexys-A7-100T-Master" | "Nexys-A7-50T-Master" | "au250" | "Arty-A7-35T-Master":

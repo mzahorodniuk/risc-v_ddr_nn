@@ -37,6 +37,7 @@ OUTPUT_XILINX_MK := ${XILINX_ROOT}/make/config.mk
 OUTPUT_DDR4_ROOT := ${XILINX_IPS_ROOT}/hpc
 OUTPUT_BRAM_ROOT := ${XILINX_IPS_ROOT}/common
 OUTPUT_UART_ROOT := ${XILINX_IPS_ROOT}/embedded
+OUTPUT_DDR3_ROOT := ${XILINX_IPS_ROOT}/embedded
 
 # Generated from "config_dump"
 OUTPUT_DUMP := ${CONFIG_ROOT}/memory_map.csv
@@ -82,7 +83,8 @@ CONFIG_HW_ARGS = \
 	--xilinx_mk ${OUTPUT_XILINX_MK} \
 	--ddr4_root ${OUTPUT_DDR4_ROOT} \
 	--bram_root ${OUTPUT_BRAM_ROOT} \
-	--uart_root ${OUTPUT_UART_ROOT}
+	--uart_root ${OUTPUT_UART_ROOT} \
+	--ddr3_root ${OUTPUT_DDR3_ROOT}
 
 CONFIG_DUMP_ARGS = \
 	--config_dump \

@@ -23,6 +23,7 @@ from templates.crossbar_template import Crossbar_Template
 from templates.clocks_template import Clocks_Template
 from templates.ld_template import Ld_Template
 from peripherals.ddr4 import DDR4
+from peripherals.ddr3 import DDR3
 from peripherals.bram import Bram
 from templates.bus_interconnect_template import Bus_Interconnect_Template
 from pathlib import Path
@@ -269,3 +270,6 @@ class SimplyV(metaclass=Singleton):
 			# UART
 			if isinstance(p, Uart):
 			 	p.config_ip(paths[2])
+			# DDR3CHx
+			if isinstance(p, DDR3):
+				p.config_ip(paths[3])

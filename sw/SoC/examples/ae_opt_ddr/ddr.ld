@@ -1,15 +1,10 @@
-/* Place the AE network and input in DDR3 (DDR3CH_0 at 0x1000_0000, 256 MiB).
+/* Place the AE network and input in DDR3 (region DDR3CH_0 from the generated
+ * sw/SoC/common/ld/memory.ld, 0x1000_0000, 256 MiB).
  * Needs -fdata-sections so that every array has its own .rodata.<name> /
  * .srodata.<name> input section, which .ddr picks by name. .ddr comes first so
  * it claims those before the generic BRAM sections below; the BRAM sections are
  * spelled out because otherwise the linker places orphan data after .ddr, i.e.
- * in DDR as well.
- * TODO: the DDR3 region belongs in the generated memory.ld (step 4). */
-
-MEMORY
-{
-	DDR3CH_0 (rw): ORIGIN = 0x10000000, LENGTH = 0x10000000
-}
+ * in DDR as well. */
 
 SECTIONS
 {

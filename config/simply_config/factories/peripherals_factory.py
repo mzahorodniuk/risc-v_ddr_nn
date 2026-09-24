@@ -12,6 +12,7 @@ from peripherals.hbm import HBM
 from peripherals.gpioin import GPIO_in
 from peripherals.gpioout import GPIO_out
 from peripherals.ddr4 import DDR4
+from peripherals.ddr3 import DDR3
 from peripherals.bram import Bram
 from peripherals.debug_module import Debug_Module
 from peripherals.hls import HLS
@@ -28,6 +29,7 @@ class Peripherals_Factory(Factory):
 		super().__init__()
 		# Initialize the board dependent params
 		self.DDR_CHANNELS: list[int] = self.env.get_supp_ddr_chs()
+		self.DDR3_CHANNELS: list[int] = self.env.get_supp_ddr3_chs()
 		self.HBM_SUPPORTED: bool = self.env.get_supp_hbm()
 		self.MBUS_DDR4_LEGAL_CHANNELS: tuple
 		self.HBUS_DDR4_LEGAL_CHANNELS: tuple
@@ -35,6 +37,7 @@ class Peripherals_Factory(Factory):
 		self.SUPPORTED_PERIPHERALS = {
 			"TIM":        Timer,
 			"DDR4CH":     DDR4,
+			"DDR3CH":     DDR3,
 			"GPIOOUT":    GPIO_out,
 			"GPIOIN":     GPIO_in,
 			"UART":       Uart,
@@ -94,6 +97,19 @@ class Peripherals_Factory(Factory):
 
 			if bus_name == "HBUS" and channel not in self.HBUS_DDR4_LEGAL_CHANNELS:
 				raise Unsupported_Value_Error("HBUS DDR4CH", channel, self.HBUS_DDR4_LEGAL_CHANNELS)
+
+			return cls(base_name, addr_ranges, clock_domain, channel, bus_name)
+
+		if base_name == "DDR3CH":
+			# for ddr the id is the channel number
+			channel = id
+
+			if channel not in self.DDR3_CHANNELS:
+				raise Conflict_Error("DDR3CH", "BOARD", f"Channels supported {self.DDR3_CHANNELS}")
+
+			# DDR3 channels (embedded profile) are only attached to MBUS
+			if bus_name != "MBUS":
+				raise Unsupported_Value_Error(f"{bus_name} DDR3CH", channel, details="DDR3CH is only supported on MBUS")
 
 			return cls(base_name, addr_ranges, clock_domain, channel, bus_name)
 

@@ -14,9 +14,9 @@
 #include "simplyv.h"
 #include <stdint.h>
 
-// TODO: take these from simplyv_conf.h once the config flow knows DDR3CH_0
-#define DDR_BASE        0x10000000u
-#define DDR_SIZE        0x10000000u     // 256 MiB
+// DDR3 channel range from the config flow (simplyv_conf.h)
+#define DDR_BASE        ((uint32_t)_peripheral_DDR3CH_0_start)
+#define DDR_SIZE        ((uint32_t)(_peripheral_DDR3CH_0_end - _peripheral_DDR3CH_0_start))
 #define REGION_SIZE     0x00400000u     // 4 MiB = 128 x the 32 KiB cache
 #define DATA_OFFSET     0x00000300u     // no power-of-two offset in 0x300-0x3ff
 

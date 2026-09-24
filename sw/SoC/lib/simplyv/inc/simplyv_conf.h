@@ -24,6 +24,8 @@
 #define _peripheral_CLINT_end    (0x0000000000040000u)
 #define _peripheral_PLIC_start  (0x0000000004000000u)
 #define _peripheral_PLIC_end    (0x0000000008000000u)
+#define _peripheral_DDR3CH_0_start  (0x0000000010000000u)
+#define _peripheral_DDR3CH_0_end    (0x0000000020000000u)
 
 // Clock Frequencies in MHz
 #define MBUS_FREQ_MHz (20u)
@@ -37,6 +39,7 @@
 #define TIM_1_FREQ_MHz (10u)
 #define CLINT_FREQ_MHz (20u)
 #define PLIC_FREQ_MHz (20u)
+#define DDR3CH_0_FREQ_MHz (81u)
 
 // Enabled devices, sorted alphabetically
 #define CLINT_IS_ENABLED 1

@@ -123,6 +123,7 @@ def parse_args():
 	parser.add_argument("--ddr4_root", help="Root directory for DDR4 IP generation")
 	parser.add_argument("--bram_root", help="Root directory for BRAM IP generation")
 	parser.add_argument("--uart_root", help="Root directory for UART IP generation")
+	parser.add_argument("--ddr3_root", help="Root directory for DDR3 IP generation")
 
 	# =====================
 	# Dump output
@@ -248,9 +249,10 @@ def main(logger):
 			args.ddr4_root,
 			args.bram_root,
 			args.uart_root,
+			args.ddr3_root,
 		]):
 			raise ValueError(
-				"config_xilinx requires --xilinx_mk, --ddr4_root, --bram_root, and --uart_root"
+				"config_xilinx requires --xilinx_mk, --ddr4_root, --bram_root, --uart_root and --ddr3_root"
 			)
 
 		system.config_xilinx_makefile(args.xilinx_mk)
@@ -259,12 +261,14 @@ def main(logger):
 			args.ddr4_root,
 			args.bram_root,
 			args.uart_root,
+			args.ddr3_root,
 		])
 		outputs = [
 			args.xilinx_mk,
 			args.ddr4_root,
 			args.bram_root,
 			args.uart_root,
+			args.ddr3_root,
 		]
 		logger.simplyv_info("Xilinx configs succesfully generated!")
 		logger.simplyv_info("Xilinx output files: " + str(outputs))

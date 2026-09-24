@@ -95,10 +95,33 @@ Generated MIG ports (from the step-1 stub): `ddr3_*` pins as listed in step 2,
 `ui_addn_clk_0..4` (usable for the fallback clocking), `app_sr/ref/zq_*`, and
 AXI4 `s_axi_*` with a 28-bit address, 128-bit data and 5-bit ID.
 
-### Current build (step 2 done: DDR3 on MBUS, no cache, no CDMA)
+### Current build (steps 3+4 done: DDR3 + System Cache on MBUS, config-flow generated)
 
 ```
-LUTs 19,577 / 20,800 (94.1%)   FF 18,458   BRAM 18.5/50   DSP 5/90
+Slices 7,626 / 8,150 (93.6%)   "Slice LUTs" 22,334 (107.4%, see note)   FF 19,597
+BRAM 29.5/50   DSP 5/90
+WNS +1.316 ns (clk_20 +10.744, ui_clk +3.655, clk_200 +2.168)
+WHS -0.355 ns, 3 endpoints, all into CV32E40P (clock-gate skew, see below):
+  clint -> .../int_controller_i/irq_q_reg[7]        -0.355
+  mbus_xbar -> .../load_store_unit_i/rdata_q_reg[14] -0.063
+  plic  -> .../int_controller_i/irq_q_reg[11]       -0.008
+```
+
+Bitstreams kept (gitignored): `hw/xilinx/build_step2_nocache/`,
+`hw/xilinx/build_step3_cache/` (cache bypassed, AxCACHE=0),
+`hw/xilinx/build_step3_cache_axcache/` (current). Program one with
+`XILINX_BITSTREAM=<dir>/simplyv.bit XILINX_PROBE_LTX=<dir>/simplyv.ltx make -C hw/xilinx program_bitstream`.
+
+**Note on "Slice LUTs" over 100%:** the utilization report counts LUT *functions*;
+Vivado packs two 5-input functions into one LUT6 site (4,480 sites use both O5 and
+O6 here). The physical limit is the slice count. The step-3 analysis below that
+concluded "does not fit" compared the LUT function count against 20,800 and was
+wrong; the design with the cache places and routes at 93.6% of slices.
+
+Step 2 build (DDR3, no cache):
+
+```
+LUTs 19,577 / 20,800 (94.1%)   Slices 7,199 (88.3%)   FF 18,458   BRAM 18.5/50   DSP 5/90
 MMCM 2 (clk_wiz + MIG)   PLL 1 (MIG)   BUFG 11   IDELAYCTRL 1
 WNS +1.316 ns (clk_20 +13.468, ui_clk +3.139, clk_200 +1.961)
 WHS -0.093 ns, 3 endpoints, all clk_20 -> CV32E40P:
@@ -123,7 +146,9 @@ most of them. The methodology DRC flags it as TIMING-14 "LUT on the clock tree".
 The fix is a clock gate for FPGA (a pass-through, as PULP does on Xilinx, or a
 BUFGCE) swapped in after the fetch, followed by a core IP rebuild. This is not
 done yet: it changes the upstream core flow, so it needs the owner's go-ahead.
-Expect more such paths as utilization rises in step 3.
+Expect more such paths as utilization rises in step 3. (Measured: the first cache
+build had 23 failing endpoints, worst -0.346 ns; the current build 3, worst -0.355.)
+The owner decided on 2026-09-24 not to fix this for now.
 
 Step 0 build (no CDMA, no DDR): LUTs 12,298 (59.1%), BRAM 18.5, WNS +12.305 ns,
 WHS -0.168 ns (CLINT `u_mtime_high/q_reg[4]` → `irq_q_reg[7]` only).
@@ -168,7 +193,9 @@ MBUS xbar 1,929   debug module 1,836   CV32E40P 4,477   jtag_axi 700
 MIG 4 bank machines 6,267  ->  2 bank machines 5,991 (OOC)
 ```
 
-Budget from the placed step-2 build (19,577):
+Budget from the placed step-2 build (19,577) — **superseded, this arithmetic was
+wrong** (it treats the LUT function count as a hard cap; see the note under
+"Current build"). Actual result with the cache, nothing trimmed: 93.6% of slices.
 
 ```
 + cache 3,707 - width converter 715           22,569  108%
@@ -233,9 +260,9 @@ local commit per completed step, or per coherent sub-step.
 | 0 | Remove CDMA | done |
 | 1 | MIG 7 Series IP alone | done |
 | 2 | DDR3 wrapper, no cache, on the bus | done |
-| 3 | System cache | blocked: does not fit, owner decision needed (see Log) |
-| 4 | Config-flow classes (`ddr3.py`) | todo |
-| 5 | AE with data and weights in DDR | todo |
+| 3 | System cache | done |
+| 4 | Config-flow classes (`ddr3.py`) | done |
+| 5 | AE with data and weights in DDR | in progress (`ae_opt_ddr` done; full ride and cold-cache/miss bench to do) |
 
 ### Step 0 — Remove CDMA
 
@@ -355,17 +382,21 @@ Known quirks:
   initialisation workaround is enough.
 - The device prints `"\n\r"` line endings.
 - `sw/SoC/lib/tinyio` is a submodule: `git submodule update --init sw/SoC/lib/tinyio`.
-- **Until step 4, build with `make -C hw/xilinx`, not `make xilinx`.** Step 2 added
-  `DDR3CH_0` by hand-editing generated files, and `make xilinx` (or `make config`)
-  regenerates them from the CSVs, silently dropping the DDR range. The hand edits:
-  `hw/xilinx/make/config.mk` (`MBUS_NUM_MI ?= 6`),
-  `hw/xilinx/rtl/generated/interconnects/mbus_interconnect.svinc` (declare
-  `MBUS_to_DDR3CH_0`, `CONCAT_AXI_SLAVES_ARRAY6` with it first), and the
-  **gitignored** `hw/xilinx/ips/common/xlnx_mbus_crossbar/config.tcl`
-  (`NUM_MI {6}`, `M05_A00_BASE_ADDR {0x10000000}`, `M05_A00_ADDR_WIDTH {28}`). The
-  crossbar edit is not in git: recreate it by hand after any `make config`. The
-  software side (`simplyv_conf.h`, linker script, `config/memory_map.csv`) has no
-  DDR entry yet.
+- DDR3CH_0 comes from `config/configs/embedded/config_mbus.csv` via
+  `config/simply_config/peripherals/ddr3.py` (step 4); `make xilinx` / `make config`
+  are safe again. The DDR3 ports and instance in `simplyv.sv` are guarded by
+  `` `ifdef DDR3CH_0_HAS_CLOCK_DOMAIN ``, which the config flow defines because the
+  range has its own clock domain (`DDR3CH_0_81`), so embedded boards without DDR3
+  still build.
+- **AxCACHE is 0000 on every CPU access.** `hw/units/custom_axi_from_mem/custom_top_wrapper.sv`
+  assigns `slv_aw_cache = m_axi_awcache` and `m_axi_awcache = axi_req.aw.cache`
+  (fed from `slv_aw_cache`): a wire loop with no driver, which resolves to 0
+  (device, non-bufferable). The System Cache passes such transactions through
+  uncached. `ddr3_channel_wrapper.sv` therefore drives the cache's S0 AxCACHE with
+  `4'b1111` itself. The loop is a real bug in a shared unit and is left as is.
+- `program_bitstream` can fail with `cs_server initialization` / "Invalid option
+  value for hw_target" if run right after killing OpenOCD; wait a few seconds and
+  retry.
 - `simplyv.sv` always instantiates `bram_u_1` even without BRAM_1 in the map;
   the "BlackBox bram_u_1 unconnected pin" critical warnings are harmless.
 - `program_bitstream` hangs at `program_hw_devices` while an OpenOCD from an
@@ -397,6 +428,46 @@ Known quirks:
 
 - 2026-09-23 — Arty A7-35T bring-up: board retargeted from 100T, build fixes
   carried over, `hello_world` verified on hardware (`c637ed5`, `fbc2659`).
+- 2026-09-24 — **Steps 3 and 4 done.** Correction first: the 2026-09-23 "blocked"
+  verdict was wrong. The trial build with `ENABLE_CACHE=1` and nothing trimmed
+  placed and routed at 93.6% of slices; my budget had compared the LUT function
+  count (which counts two packed LUT5s as two) against the 20,800 LUT sites.
+  - Step 3: `xlnx_system_cache_ddr3ch0` (32 KiB, 2-way, 32 B lines, 20 MHz, S0 32 /
+    M0 128 bit, exclusive off, tag/LRU in BRAM) replaces the width converter in
+    `ddr3_channel_wrapper.sv`. The first build cached nothing: the CPU bridge sends
+    AxCACHE=0000, which the System Cache passes through, so it only added latency
+    (`ae_opt_ddr` 230,506 cycles/window, slower than uncached). Fixed by driving
+    S0 AxCACHE=4'b1111 in the wrapper (see Known quirks). Gate on the board:
+    `ddr3_test` PASS 92/92 through the cache, `ddr_memtest` PASS (4 MiB = 128x
+    the cache: write 100.7 M cycles, read+check 248.3 M, uncached 116.3 M /
+    264.3 M), `hello_world` OK. Timing: setup met; hold -0.355 ns over 3 core
+    endpoints (clock gate, not fixed, owner's decision).
+  - Step 4: `peripherals/ddr3.py` (fixed domain `DDR3CH_<n>_81`, IS_A_MEMORY,
+    clock generator, `config_ip()` writes the cache range into
+    `xlnx_system_cache_ddr3ch<n>/config.tcl`), `DDR3CH` in the factory and in
+    MBUS's legal peripherals (embedded), `get_supp_ddr3_chs()` in `env.py`
+    (Arty: [0]), `--ddr3_root` (= `ips/embedded`). `make config` regenerates the
+    step-2 hand edits byte-for-byte (crossbar, interconnect, clock assignments,
+    cache range) and adds: `DDR3CH_0_HAS_CLOCK_DOMAIN`, `_peripheral_DDR3CH_0_*`
+    and `DDR3CH_0_FREQ_MHz` in `simplyv_conf.h`, the `DDR3CH_0` region in
+    `memory.ld`, and the memory map row. No clock converter is inserted by MBUS
+    (it is a single-clock crossbar). The final bitstream was built with
+    `make xilinx` from the generated files.
+  - AE, all bit-exact (8 golden windows, cycles/window):
+
+    ```
+                                    feature  inference   total    vs BRAM
+    ae_opt      BRAM                103,419    63,813   167,232     -
+    ae_opt_ddr  DDR, no cache       116,013    96,568   212,581   +27.1%
+    ae_opt_ddr  DDR, cache bypassed 121,030   109,476   230,506   +37.8%
+    ae_opt_ddr  DDR, cache working  105,931    70,552   176,483    +5.5%
+    ```
+
+    With the cache working, window 0 costs the same as the others because GDB's
+    `load` writes the 13.6 KB through the cache (write-allocate), so all data is
+    already resident: these are hit numbers, about +4 cycles per load against BRAM
+    (uncached: about +20). Miss behaviour still needs a data set larger than the
+    cache (the full ride) or an explicit eviction before the run.
 - 2026-09-24 — AE on DDR3 without a cache, on the step-2 build (owner asked to
   test the network with its data in DRAM while step 3 is blocked). `ae_common`
   and `ae_opt` were copied verbatim from `~/simplyv-plain`; `ae_opt_ddr` is the
@@ -417,7 +488,7 @@ Known quirks:
   work out to about **+20 cycles per DDR load** compared with BRAM, far less than
   the memtest loop suggested (its 111/252 cycles per word are mostly loop and
   call overhead).
-- 2026-09-23 — Step 3 **blocked**. `xlnx_system_cache_ddr3ch0` (32 KiB, 2-way,
+- 2026-09-23 — (Superseded 2026-09-24, the budget was wrong.) Step 3 **blocked**. `xlnx_system_cache_ddr3ch0` (32 KiB, 2-way,
   32 B lines, 20 MHz, S0 32-bit, M0 128-bit, exclusive off, tag/LRU in BRAM)
   generates and synthesises out of context at 3,707 LUTs. With the trim list
   applied, the design still lands at ~99.6% LUTs (see the budget in §2): the

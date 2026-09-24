@@ -34,6 +34,8 @@ class MBus(NonLeafBus, metaclass=SingletonABCMeta):
 		if self.env_global.get_simplyv_profile()=="hpc":
 			self.LEGAL_PERIPHERALS = self.LEGAL_PERIPHERALS + ("DDR4CH", "HLSCONTROL")
 			self.LEGAL_BUSES = self.LEGAL_BUSES + ("HBUS",)
+		elif self.env_global.get_simplyv_profile()=="embedded":
+			self.LEGAL_PERIPHERALS = self.LEGAL_PERIPHERALS + ("DDR3CH",)
 
 		# Parameters used to assert that the bus/peripheral tree is generated and correctly connected
 		# (in the case of buses activating the loopback functionality) before doing any check and sanitizaion
