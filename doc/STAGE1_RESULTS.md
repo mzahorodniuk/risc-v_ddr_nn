@@ -318,9 +318,13 @@ the gap to hop 1. That is the motivation for Stage 2: take compute off the core.
 
 \* Physical LUT6 sites (logic + LUTRAM + SRL). The cache builds use
 **22,334, i.e. 107% of the 20,800 LUTs the XC7A35T datasheet specifies**. The
-design still places and routes: Vivado's device model for the xc7a35t exposes
-8,150 slices (32,600 LUT sites), the capacity of the XC7A50T, which shares the
-same die. It raised no over-utilization warning or DRC error, wrote the
+design still places and routes. The part is and stays `xc7a35ticsg324-1L`, but
+Vivado's model of that part contains 8,150 slice sites (32,600 LUT sites), the
+capacity of the XC7A50T, which shares the same die, and the placer uses all of
+them. Vivado's own part properties show this (`get_property <p> [get_parts ...]`):
+xc7a35t `SLICES=8150 LUT_ELEMENTS=20800`, xc7a50t `SLICES=8150
+LUT_ELEMENTS=32600`. The routed design uses 7,626 of the 8,150 slice sites, spread
+over all six clock regions. It raised no over-utilization warning or DRC error, wrote the
 bitstream, and the bitstream passes every test on the board. This relies on
 tool behaviour the datasheet does not guarantee. Staying within 20,800 would
 mean removing ~1,550 LUTs, e.g. the PLIC (916) and both PBUS timers (580).
