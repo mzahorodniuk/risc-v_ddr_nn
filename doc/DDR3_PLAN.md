@@ -98,18 +98,17 @@ AXI4 `s_axi_*` with a 28-bit address, 128-bit data and 5-bit ID.
 ### Current build (steps 3+4 done: DDR3 + System Cache on MBUS, config-flow generated)
 
 ```
-Slices 7,626 / 8,150 (93.6%)   "Slice LUTs" 22,334 (107.4%, see note)   FF 19,597
-BRAM 29.5/50   DSP 5/90
-WNS +1.316 ns (clk_20 +10.744, ui_clk +3.655, clk_200 +2.168)
-WHS -0.355 ns, 3 endpoints, all into CV32E40P (clock-gate skew, see below):
-  clint -> .../int_controller_i/irq_q_reg[7]        -0.355
-  mbus_xbar -> .../load_store_unit_i/rdata_q_reg[14] -0.063
-  plic  -> .../int_controller_i/irq_q_reg[11]       -0.008
+Slices 7,635 / 8,150 (93.7%)   "Slice LUTs" 22,321 (107.3%, see note)   FF 19,595
+BRAM 29.5/50   DSP 5/90   BUFGCTRL 10
+WNS +1.316 ns
+WHS +0.016 ns, 0 failing endpoints (clock-gate fixed, see below)
 ```
 
 Bitstreams kept (gitignored): `hw/xilinx/build_step2_nocache/`,
 `hw/xilinx/build_step3_cache/` (cache bypassed, AxCACHE=0),
-`hw/xilinx/build_step3_cache_axcache/` (current). Program one with
+`hw/xilinx/build_step3_cache_axcache/` (last build with the sim clock gate;
+kept as the hold-violation reference), `hw/xilinx/build_step0_clockgate_fix/`
+(current). Program one with
 `XILINX_BITSTREAM=<dir>/simplyv.bit XILINX_PROBE_LTX=<dir>/simplyv.ltx make -C hw/xilinx program_bitstream`.
 
 **Note on "Slice LUTs" over 100%:** the cache builds use 22,334 physical LUT
@@ -139,20 +138,27 @@ WHS -0.093 ns, 3 endpoints, all clk_20 -> CV32E40P:
 Synthesis breakdown of the DDR3 wrapper: MIG 6,267, width converter 32→128 715,
 128-bit clock converter 536 (7,519 LUTs in total).
 
-**Root cause of every clk_20 hold violation (including the pre-existing CLINT one):**
-the core is built with `cv32e40p_sim_clock_gate.sv` (fetched by
-`hw/units/custom_cv32e40p/fetch_sources.sh`), whose header says it must not be
-used for FPGA synthesis. It is a latch plus an AND gate in fabric: clk_20 BUFG →
-LUT2 (`core_clock_gate_i`) → a second BUFG. The core's clock therefore arrives
-~1.2 ns after the rest of clk_20 (clock path skew +1.68 ns), and every path from
-MBUS or CLINT into the core needs ≥1.7 ns of routing to meet hold. The router pads
-most of them. The methodology DRC flags it as TIMING-14 "LUT on the clock tree".
-The fix is a clock gate for FPGA (a pass-through, as PULP does on Xilinx, or a
-BUFGCE) swapped in after the fetch, followed by a core IP rebuild. This is not
-done yet: it changes the upstream core flow, so it needs the owner's go-ahead.
-Expect more such paths as utilization rises in step 3. (Measured: the first cache
-build had 23 failing endpoints, worst -0.346 ns; the current build 3, worst -0.355.)
-The owner decided on 2026-09-24 not to fix this for now.
+**Root cause of every clk_20 hold violation (including the pre-existing CLINT
+one), fixed 2026-09-25:** the core was built with `cv32e40p_sim_clock_gate.sv`
+(fetched by `hw/units/custom_cv32e40p/fetch_sources.sh`), whose header says it
+must not be used for FPGA synthesis. It was a latch plus an AND gate in
+fabric: clk_20 BUFG → LUT2 (`core_clock_gate_i`) → a second BUFG. The core's
+clock therefore arrived ~1.2 ns after the rest of clk_20 (clock path skew
++1.68 ns), and every path from MBUS or CLINT into the core needed ≥1.7 ns of
+routing to meet hold. The router padded most of them. The methodology DRC
+flagged it as TIMING-14 "LUT on the clock tree". (Measured before the fix: the
+first cache build had 23 failing endpoints, worst -0.346 ns; the last build
+with the sim clock gate had 3, worst -0.355 ns.)
+
+The owner decided on 2026-09-24 not to fix this for now, then reversed that
+2026-09-25 and had it done in both `simplyv_ddr` and `riscv_co-processor`
+(Stage 2's copy of the same core). The fix: `hw/units/custom_cv32e40p/assets/cv32e40p_fpga_clock_gate.sv`
+(same module/ports, `assign clk_o = clk_i;`, a pass-through as PULP does on
+Xilinx) is swapped into `rtl/` by `fetch_sources.sh` right after the copy
+loop, then the core IP (`clean_ips/custom_cv32e40p.xci`) and full bitstream
+are rebuilt. Result: WHS -0.355 ns → **+0.016 ns**, 0 failing endpoints,
+BUFGCTRL 11 → 10, TIMING-14 gone. On the board: `hello_world` reaches
+`_exit_wfi_ok`; `ae_opt` still gives 167,232 cycles, bit-exact.
 
 Step 0 build (no CDMA, no DDR): LUTs 12,298 (59.1%), BRAM 18.5, WNS +12.305 ns,
 WHS -0.168 ns (CLINT `u_mtime_high/q_reg[4]` → `irq_q_reg[7]` only).
@@ -570,3 +576,22 @@ Known quirks:
   `sw/SoC/examples/xlnx_cdma_examples` no longer builds for embedded, as expected
   (`CDMA_IS_ENABLED` is no longer generated). The CDMA IP is still synthesised
   (it sits in `ips/common`) but is not instantiated.
+- 2026-09-25 — **Clock-gate fix done** (the owner reversed the 2026-09-24
+  decision not to fix it). `hw/units/custom_cv32e40p/assets/cv32e40p_fpga_clock_gate.sv`
+  (pass-through `cv32e40p_clock_gate`) is now swapped into `rtl/` by
+  `fetch_sources.sh` in place of `cv32e40p_sim_clock_gate.sv`, right after the
+  copy loop. Re-fetched, `clean_ips/custom_cv32e40p.xci` + full `make xilinx`
+  rebuild. Result on the current (steps 3+4) build:
+
+  ```
+  WHS -0.355 ns -> +0.016 ns, 0 failing endpoints (was 3)
+  BUFGCTRL 11 -> 10
+  TIMING-14 gone from the DRC/methodology reports
+  WNS unchanged: +1.316 ns
+  ```
+
+  On the board: `hello_world` reaches `_exit_wfi_ok` and prints "Hello World!";
+  `ae_opt` still gives 167,232 cycles/window, bit-exact. Bitstream archived in
+  `hw/xilinx/build_step0_clockgate_fix/`. Same fix applied the same way in
+  `~/riscv_co-processor` (Stage 2's independent copy of the core); see its
+  `doc/STAGE2_PLAN.md` Log for that repo's numbers.
