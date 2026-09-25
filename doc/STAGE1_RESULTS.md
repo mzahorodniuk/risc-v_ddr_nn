@@ -72,6 +72,12 @@ For comparison, same workload:
 
 ## 2. System under test
 
+![Stage 1 system](figures/stage1_system.png)
+
+Editable source: `doc/figures/stage1_system.drawio` (draw.io / diagrams.net).
+The thick orange path is the Stage 1 data path: the network and input data in
+DDR3, reached through the System Cache. Text version with addresses:
+
 ```
   PC (host)                 FPGA xc7a35ticsg324-1L                               Arty A7-35T
  ┌───────────┐  JTAG   ┌──────────────────────────────────────────────────┐
