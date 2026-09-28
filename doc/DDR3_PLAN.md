@@ -64,7 +64,8 @@ at 6-10 cycles per instruction.
 | Vivado | 2024.2 at `/tools/Xilinx/Vivado/2024.2` (not on PATH by default) |
 | RISC-V GCC | `/opt/riscv32/bin` |
 | OpenOCD | `/usr/local/bin/openocd` |
-| UART | `/dev/ttyUSB1`, 9600 baud (PBUS at 10 MHz upstream default) |
+| UART | `/dev/ttyUSB1`, 9600 baud (PBUS at 10 MHz upstream default); stable path `$XILINX_UART_DEV` |
+| USB serial | Arty A7-35T `210319754174`; a Nexys A7-100T `210292B065FF` is also on the bench (set in `settings.sh`) |
 
 ### Digilent MIG project file
 
@@ -376,6 +377,15 @@ make -C hw/xilinx openocd_run                    # background; wait for "Listeni
 make -C hw/xilinx gdb_run EXAMPLE=hello_world    # loads, runs to _exit_wfi_ok / _exit_wfi_error
 ```
 
+Two boards are plugged in (Arty A7-35T and Nexys A7-100T). `settings.sh` pins
+each board's USB serial (`XILINX_JTAG_SERIAL`), so `program_bitstream`,
+`ddr3_test` and `openocd_run` reach the board named by `source settings.sh`
+whatever the plug order. Use `$XILINX_UART_DEV` instead of `/dev/ttyUSBn`.
+To run OpenOCD on both boards at once, give the second one its own port in
+both places: `make -C hw/xilinx openocd_run GDB_PORT=3014` and
+`make -C hw/xilinx gdb_run GDB_PORT=3014`. `pkill -x openocd` stops both
+boards' OpenOCDs; `kill <pid>` stops just one.
+
 Running unattended (no user terminal needed):
 
 - Capture the UART with `stty -F /dev/ttyUSB1 9600 raw -echo` and
@@ -595,3 +605,17 @@ Known quirks:
   `hw/xilinx/build_step0_clockgate_fix/`. Same fix applied the same way in
   `~/riscv_co-processor` (Stage 2's independent copy of the core); see its
   `doc/STAGE2_PLAN.md` Log for that repo's numbers.
+- 2026-09-28 — **Board selection by USB serial.** A Nexys A7-100T was
+  plugged in next to the Arty so the owner can work remotely without swapping
+  cables. Both show up as "Digilent USB Device" (0403:6010). Vivado took
+  `xilinx_tcf/Digilent/*` index 0 and OpenOCD matched only that description,
+  so each picked whichever board enumerated first. hw_server lists the Arty
+  first, so a Nexys config would have programmed the Arty. `settings.sh` now
+  sets `XILINX_JTAG_SERIAL` per board and derives the hw_server target path
+  and `XILINX_UART_DEV` from it. `openocd.cfg` passes it to `adapter serial`,
+  and the GDB port can be overridden (`GDB_PORT`). Serials were confirmed by
+  IDCODE: `210292B065FF` reads 0x13631093 (A7-100T), and `210319754174` was
+  held by the Arty's running OpenOCD. Checked: OpenOCD on the Nexys with
+  `GDB_PORT=3014` found the tap while the Arty's OpenOCD kept port 3004.
+  Vivado resolved `.../Digilent/210292B065FF*` to `xc7a100t_0` with both
+  boards connected. Same change in `~/riscv_co-processor`.
