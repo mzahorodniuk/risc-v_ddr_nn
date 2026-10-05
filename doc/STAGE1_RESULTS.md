@@ -65,8 +65,12 @@ For comparison, same workload:
   design on the shared XC7A50T die (7,626 of 8,150 slices) without warnings
   (§7.1). 59% of BRAM, 5 DSP. The DDR3 channel with the cache takes 44% of the
   LUTs.
-- Open issue: hold timing fails on 3 paths into the CPU. The cause is the core's
-  simulation-only clock gate, not the memory system (§7).
+- Timing is met: the hold violations on 3 paths into the CPU came from the core's
+  simulation-only clock gate, not from the memory system. They are gone since the
+  clock-gate fix of 2026-09-25 (WHS +0.016 ns, 0 failing endpoints; §7.3).
+- Repeatable: every test was run 30 times on the current build, with 36 bitstream
+  loads and MIG calibrations. All 30 runs passed every time, and the cycle counts
+  repeat to the cycle; DRAM refresh moves only a few cycles (§11).
 
 ---
 
@@ -124,6 +128,11 @@ The same RTL, built three ways (bitstreams kept under `hw/xilinx/build_step*/`):
 | **uncached** | `build_step2_nocache` | 32→128 width converter → clock converter → MIG |
 | **cache bypassed** | `build_step3_cache` | System Cache in the path, but every access marked uncacheable (AxCACHE = 0000, see §6.2) |
 | **cached** | `build_step3_cache_axcache` | System Cache, accesses marked write-back / allocate |
+
+The cached build was rebuilt after the clock-gate fix (§7.3) as
+`build_step0_clockgate_fix`; the current `build/` (rebuilt 2026-09-28) has the same
+RTL and the same timing (WNS +1.316 ns, WHS +0.016 ns). The repeatability
+campaign (§11) runs on `build/`.
 
 ---
 
@@ -366,6 +375,7 @@ queues have a minimum of 16.
 | uncached | +1.316 ns | −0.093 ns | 3 |
 | cache bypassed | +1.316 ns | −0.346 ns | 23 |
 | cached | +1.316 ns | −0.355 ns | 3 |
+| cached, clock-gate fix (`build_step0_clockgate_fix`, current `build/`) | +1.316 ns | **+0.016 ns** | **0** |
 
 Setup is met on every clock: clk_20 +10.7 ns, ui_clk +3.7 ns, clk_200 +2.2 ns;
 the overall WNS of +1.316 ns is inside the MIG PHY.
@@ -377,9 +387,12 @@ CLINT or the PLIC), with 1.7-3.3 ns of clock skew. The core is built with
 second BUFG and arrives ~1.2 ns late. Vivado reports this as TIMING-14 "LUT on
 the clock tree". The same issue existed before any DDR work (−0.175 ns on the
 CLINT path). All tests pass on every build, but the violations are at the fast
-process corner, so the margin is not guaranteed. Fix, not applied by decision:
-replace the gate with a pass-through or BUFGCE after fetching the core, and
-rebuild the core IP.
+process corner, so the margin was not guaranteed. **Fixed on 2026-09-25**
+(`1e0e743`): `fetch_sources.sh` swaps a pass-through `cv32e40p_clock_gate` into
+the core, and the core IP is rebuilt. The cached build then meets hold
+(+0.016 ns, 0 failing endpoints), TIMING-14 is gone and `ae_opt` still gives
+167,232 cycles bit-exact. The matrix in §4 was measured before the fix, on the
+three builds above.
 
 ---
 
@@ -396,7 +409,8 @@ rebuild the core IP.
 
 ## 9. Known issues and limitations
 
-- Hold timing (§7.3): 3 endpoints, core clock gate. Not fixed, by decision.
+- Hold timing (§7.3): fixed on 2026-09-25 (core clock gate replaced by a
+  pass-through); the earlier builds in §2 still carry the violation.
 - LUT usage (§7.1) exceeds the XC7A35T datasheet figure; it relies on Vivado
   placing onto the shared XC7A50T die.
 - AxCACHE loop in `custom_axi_from_mem` (§6.2): worked around in the DDR3
@@ -444,3 +458,35 @@ make -C sw/SoC/examples/ae_ride clean && make -C sw/SoC/examples/ae_ride WEIGHTS
 The routed design can be inspected with
 `vivado hw/xilinx/build/simplyv.runs/impl_1/simplyv_routed.dcp`: timing
 summary, `report_timing -hold`, and the device view for the floorplan.
+
+---
+
+## 11. Repeatability (N = 30)
+
+Every test was run 30 times on the current cached build (`build/`, clock-gate
+fix, timing met) on 2026-10-05. The campaign driver and the statistics script
+live in the Stage 2 repository, next to its board scripts:
+`~/riscv_co-processor/sw/host/campaign_dram.sh` and `campaign_stats.py`. The raw
+UART and Vivado logs, the per-run table (`runs.csv`) and the full statistics
+(`stats.md`) are in `~/riscv_co-processor/doc/figures/data/campaign/arty_ddr/`.
+
+| Test | Runs | Result | Mean ± sample std over the 30 runs |
+|---|---|---|---|
+| bitstream load + MIG calibration + JTAG DDR3 test (`ddr3_test.tcl`, 92 words) | 30 | **30 / 30 PASS** | — |
+| `ddr_memtest`, 4 MiB, two patterns | 30 | **30 / 30 PASS, 0 errors** | write 100,663,398 ± 0 cycles; read + check 248,303,871 ± 42 and 248,303,855 ± 34 cycles |
+| `mem_lat` | 30 | 30 / 30 | every row identical in all runs (§5.1 values), except the store miss: 15.57 ± 0.05 (15.5-15.6) |
+| `ae_opt` (all BRAM) | 30 | 30 / 30 bit-exact | 167,232 ± 0 cycles/window |
+| `ae_opt_ddr` (network and windows in cached DDR3) | 30 | 30 / 30 bit-exact | 176,483 ± 0 cycles/window |
+| `ae_ride`, whole dataset at hop 104 (2,166 windows, network in DDR3) | 30 | **30 / 30; 2,166 / 2,166 scores in every run** | 176,769 ± 0 cycles/window; fastest window 175,390 ± 1, slowest 178,324 ± 1 |
+
+- **36 bitstream loads, 36 calibrations.** d1 loads the bitstream before every
+  run; the CPU tests reload it before runs 1, 11 and 21. The MIG calibrated
+  every time, and no DDR3 access ever failed or hung.
+- **The cycle counts are reproducible to the cycle.** Averages over windows do not
+  move at all between runs, and they equal the single-run numbers of §4 and §5.
+  The only run-to-run differences are DRAM refresh collisions: ±42 cycles in a
+  248-million-cycle memtest pass (2 × 10⁻⁷), ±1 cycle in the fastest and slowest
+  ride window, and 0.1 cycle in one `mem_lat` row.
+- The host stopped the campaign once (low memory during a parallel Vivado
+  build, not a board fault) after d1 run 27; runs 28-30 and the CPU tests
+  followed in a second session on the same bitstream.
