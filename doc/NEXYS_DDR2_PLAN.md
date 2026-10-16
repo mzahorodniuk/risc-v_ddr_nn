@@ -294,3 +294,7 @@ make -C hw/xilinx program_bitstream
 - 2026-10-16 — Step 4: every workload bit-exact; cycle counts and `mem_lat`
   identical to the Arty (§2). The co-processor bitstream has not been
   restored (see §4).
+- 2026-10-17 — Follow-up: FPU (FP32 + FP16 + BF16) on this system, see
+  `doc/FPU_PLAN.md`. The Nexys now runs the FPU bitstream
+  (`hw/xilinx/build_nexys_ddr2_fpu/`); the integer workloads are unchanged
+  on it, and software defaults to the `ilp32f` ABI.
