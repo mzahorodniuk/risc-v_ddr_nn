@@ -126,6 +126,11 @@ _reset_handler:
   # Disable all interrupt lines in mie register
   csrs mie, zero
 
+  # Turn on the FPU (mstatus.FS = Initial); FP instructions trap while FS is
+  # Off. Reads back as Off on cores without an FPU, so harmless there.
+  li t0, 0x2000
+  csrs mstatus, t0
+
   ########
   # Tail #
   ########

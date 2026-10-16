@@ -33,7 +33,8 @@ examples: lib
 lib:
 	@echo "[Make] Compile all the libraries"
 #	Build TinyIO
-	${MAKE} -C lib/tinyio XLEN=${XLEN} C_EXTENSION=Y
+#	(its Makefile derives the ABI from XLEN only, so pass the float ABI in)
+	${MAKE} -C lib/tinyio XLEN=${XLEN} C_EXTENSION=Y F_EXTENSION=${F_EXTENSION} ABI=${ABI}
 #	Build light-weight HAL
 	${MAKE} -C lib/simplyv
 

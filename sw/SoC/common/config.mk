@@ -21,7 +21,8 @@ AR          = $(RV_PREFIX)ar
 
 # RISC-V Extensions
 C_EXTENSION ?= Y
-F_EXTENSION	?= N
+F_EXTENSION	?= Y
+ZFH_EXTENSION ?= N
 A_EXTENSION ?= N
 V_EXTENSION	?= N
 
@@ -70,6 +71,11 @@ endif
 
 # Always add Zicsr and Zifence
 ARCH := $(addsuffix _zicsr_zifencei,$(ARCH))
+
+# Zfh: half-precision, decoded by the CV32E40P Xf16 extension (same ABI as F)
+ifeq ($(ZFH_EXTENSION), Y)
+	ARCH := $(addsuffix _zfh,$(ARCH))
+endif
 
 DFLAG   ?= -g -O0
 CFLAGS  ?= -march=${ARCH} -mabi=${ABI} $(DFLAG) -c
