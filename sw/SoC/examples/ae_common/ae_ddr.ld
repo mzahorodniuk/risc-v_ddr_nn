@@ -1,5 +1,5 @@
-/* Place the AE network and input in DDR3 (region DDR3CH_0 from the generated
- * sw/SoC/common/ld/memory.ld, 0x1000_0000, 256 MiB).
+/* Place the AE network and input in DDR (region DDR3CH_0 from the generated
+ * sw/SoC/common/ld/memory.ld, 0x1000_0000, 128 MiB of DDR2 on the Nexys).
  * Needs -fdata-sections so that every array has its own .rodata.<name> /
  * .srodata.<name> input section, which .ddr picks by name. .ddr comes first so
  * it claims those before the generic BRAM sections below; the BRAM sections are

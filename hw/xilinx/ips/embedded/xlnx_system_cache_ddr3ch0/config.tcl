@@ -30,7 +30,7 @@ create_ip -name system_cache -vendor xilinx.com -library ip -version 5.0 -module
 # Set the cache BASEADDR and HIGHADDR
 # WARNING: Do not change the following line, it is modified by config-based script
 set CACHE_BASEADDR {0x10000000}
-set CACHE_HIGHADDR {0x1fffffff}
+set CACHE_HIGHADDR {0x17ffffff}
 
 set_property -dict [list \
   CONFIG.C_CACHE_LINE_LENGTH {32} \

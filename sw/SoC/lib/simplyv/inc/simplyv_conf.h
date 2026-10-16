@@ -25,7 +25,7 @@
 #define _peripheral_PLIC_start  (0x0000000004000000u)
 #define _peripheral_PLIC_end    (0x0000000008000000u)
 #define _peripheral_DDR3CH_0_start  (0x0000000010000000u)
-#define _peripheral_DDR3CH_0_end    (0x0000000020000000u)
+#define _peripheral_DDR3CH_0_end    (0x0000000018000000u)
 
 // Clock Frequencies in MHz
 #define MBUS_FREQ_MHz (20u)
