@@ -80,9 +80,16 @@ sed -i 's#`include "common_cells/registers.svh"#`include "registers.svh"#' rtl/f
 sed -i 's/parameter bit C_XF16 = 1.b0;/parameter bit C_XF16 = 1'"'"'b1;/'       rtl/cv32e40p_pkg.sv
 sed -i 's/parameter bit C_XF16ALT = 1.b0;/parameter bit C_XF16ALT = 1'"'"'b1;/' rtl/cv32e40p_pkg.sv
 sed -i 's/\.PulpDivsqrt   (1.b0)/.PulpDivsqrt   (1'"'"'b1)/'                    rtl/cv32e40p_fp_wrapper.sv
+# Decoder bug in the (upstream unverified) Xf16alt path: sgnj, min/max and
+# compare encode the operation in rm[1:0] and select BF16 with rm[2], but for
+# BF16 the decoder passed rm[2] on to FPnew, whose non-computational unit
+# then hits its don't-care default. Clear rm[2] for every format
+perl -0pi -e 's/(fpu_src_fmt_o = cv32e40p_fpu_pkg::FP16ALT;\n\s*end) else begin\n(\s*fp_rnd_mode_o = \{1.b0, instr_rdata_i\[13:12\]\};)\n\s*end/$1\n$2/g' \
+    rtl/cv32e40p_decoder.sv
 if ! grep -q "parameter bit C_XF16 = 1'b1;"    rtl/cv32e40p_pkg.sv ||
    ! grep -q "parameter bit C_XF16ALT = 1'b1;" rtl/cv32e40p_pkg.sv ||
    ! grep -q "\.PulpDivsqrt   (1'b1)"         rtl/cv32e40p_fp_wrapper.sv ||
+   grep -q "end else begin" <(grep -A1 "FP16ALT;$" rtl/cv32e40p_decoder.sv) ||
    [ ! -f rtl/div_sqrt_top_mvp.sv ] ; then
     printf "${RED}[FETCH_SOURCES $IP_NAME] FPU patch did not apply${NC}\n"
     return 1
