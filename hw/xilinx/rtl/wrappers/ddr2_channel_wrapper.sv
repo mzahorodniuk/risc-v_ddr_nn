@@ -1,10 +1,10 @@
-// Description: This module is a wrapper for the DDR3 channel of the embedded
-//              profile (Arty A7-35T), modelled on ddr4_channel_wrapper.sv.
+// Description: This module is a wrapper for the DDR2 channel of the embedded
+//              profile (Nexys A7-100T), modelled on ddr4_channel_wrapper.sv.
 //              It includes :
 //                 - An optional System Cache (enabled if ENABLE_CACHE=1)
 //                 - A datawidth converter to increase the datawidth to 128 bit (enabled if ENABLE_CACHE=0)
 //                 - A clock converter from the main clock domain to the MIG ui_clk (81.25 MHz)
-//                 - A DDR3 (MIG 7 Series) IP
+//                 - A DDR2 (MIG 7 Series) IP
 //
 //              Both the cache and the width converter sit in the main clock
 //              domain, before the clock converter, so cache hits never cross
@@ -14,8 +14,8 @@
 //                                                 _____________
 //                                                |   System    |
 //   Main Clock Domain        /------------------>|    Cache    |---->|  Main Clock Domain                     ui_clk (81.25 MHz)
-//   ADDR: MBUS_ADDR_WIDTH    | ENABLE_CACHE = 1  |_____________|     |  ADDR: MBUS_ADDR_WIDTH  ____________   ADDR: 28 bit     ____________
-//   DATA: MBUS_DATA_WIDTH    |                                       |  DATA: 128             |   Clock    |  DATA: 128 bit   |    DDR3    |
+//   ADDR: MBUS_ADDR_WIDTH    | ENABLE_CACHE = 1  |_____________|     |  ADDR: MBUS_ADDR_WIDTH  ____________   ADDR: 27 bit     ____________
+//   DATA: MBUS_DATA_WIDTH    |                                       |  DATA: 128             |   Clock    |  DATA: 128 bit   |    DDR2    |
 // ------------------------ ->|                                       |----------------------->| Converter  |----------------->|    MIG     |
 //         s_axi              |                     _____________     |      to_clk_conv       |____________|  clk_conv_to_mig |____________|
 //                            | ENABLE_CACHE = 0   |    Dwidth   |    |
@@ -34,9 +34,9 @@
 //                It is brought out so calibration is visible on the board.
 
 `include "simplyv_axi.svh"
-`include "simplyv_ddr3.svh"
+`include "simplyv_ddr2.svh"
 
-module ddr3_channel_wrapper # (
+module ddr2_channel_wrapper # (
     parameter int unsigned    ENABLE_CACHE      = 0,
     parameter int unsigned    LOCAL_DATA_WIDTH  = 32,
     parameter int unsigned    LOCAL_ADDR_WIDTH  = 32,
@@ -50,8 +50,8 @@ module ddr3_channel_wrapper # (
     input logic sys_clk_i,
     input logic clk_ref_i,
 
-    // DDR3 channel interface (to PHYs)
-    `DEFINE_DDR3_PORTS,
+    // DDR2 channel interface (to PHYs)
+    `DEFINE_DDR2_PORTS,
 
     // High once the controller has trained against the memory
     output logic init_calib_complete_o,
@@ -60,9 +60,9 @@ module ddr3_channel_wrapper # (
     `DEFINE_AXI_SLAVE_PORTS(s, LOCAL_DATA_WIDTH, LOCAL_ADDR_WIDTH, LOCAL_ID_WIDTH)
 );
 
-    // DDR3 local parameters
-    localparam DDR3_CHANNEL_ADDRESS_WIDTH = 28; // 256 MiB
-    localparam DDR3_CHANNEL_DATA_WIDTH    = 128;
+    // DDR2 local parameters
+    localparam DDR2_CHANNEL_ADDRESS_WIDTH = 27; // 128 MiB
+    localparam DDR2_CHANNEL_DATA_WIDTH    = 128;
 
     // MIG-side clock and reset
     logic ui_clk;
@@ -76,10 +76,10 @@ module ddr3_channel_wrapper # (
     end
 
     // AXI bus from the cache/dwidth converter to the clock converter
-    `DECLARE_AXI_BUS(to_clk_conv, DDR3_CHANNEL_DATA_WIDTH, LOCAL_ADDR_WIDTH, LOCAL_ID_WIDTH)
+    `DECLARE_AXI_BUS(to_clk_conv, DDR2_CHANNEL_DATA_WIDTH, LOCAL_ADDR_WIDTH, LOCAL_ID_WIDTH)
 
     // AXI bus from the clock converter to the MIG
-    `DECLARE_AXI_BUS(clk_conv_to_mig, DDR3_CHANNEL_DATA_WIDTH, LOCAL_ADDR_WIDTH, LOCAL_ID_WIDTH)
+    `DECLARE_AXI_BUS(clk_conv_to_mig, DDR2_CHANNEL_DATA_WIDTH, LOCAL_ADDR_WIDTH, LOCAL_ID_WIDTH)
 
     generate
     if (ENABLE_CACHE == 1) begin : with_cache
@@ -97,10 +97,10 @@ module ddr3_channel_wrapper # (
         // AxCACHE: the System Cache only allocates for modifiable transactions
         // and passes everything else through uncached. The CV32E40P AXI bridge
         // (custom_axi_from_mem) presents AxCACHE = 0000 (device, non-bufferable),
-        // so as-is nothing would ever be cached. DDR3 is plain memory with no side
+        // so as-is nothing would ever be cached. DDR2 is plain memory with no side
         // effects, and every master reaches it through this one cache, so mark
         // all accesses write-back, read- and write-allocate.
-        localparam logic [3:0] DDR3_AXCACHE = 4'b1111;
+        localparam logic [3:0] DDR2_AXCACHE = 4'b1111;
 
         xlnx_system_cache_ddr3ch0 xlnx_system_cache_ddr3ch0_u (
             .ACLK               ( clock_i                 ),
@@ -112,7 +112,7 @@ module ddr3_channel_wrapper # (
             .S0_AXI_GEN_AWSIZE   ( s_axi_awsize            ),
             .S0_AXI_GEN_AWBURST  ( s_axi_awburst           ),
             .S0_AXI_GEN_AWLOCK   ( s_axi_awlock            ),
-            .S0_AXI_GEN_AWCACHE  ( DDR3_AXCACHE            ),
+            .S0_AXI_GEN_AWCACHE  ( DDR2_AXCACHE            ),
             .S0_AXI_GEN_AWPROT   ( s_axi_awprot            ),
             .S0_AXI_GEN_AWQOS    ( s_axi_awqos             ),
             .S0_AXI_GEN_AWVALID  ( s_axi_awvalid           ),
@@ -133,7 +133,7 @@ module ddr3_channel_wrapper # (
             .S0_AXI_GEN_ARSIZE   ( s_axi_arsize            ),
             .S0_AXI_GEN_ARBURST  ( s_axi_arburst           ),
             .S0_AXI_GEN_ARLOCK   ( s_axi_arlock            ),
-            .S0_AXI_GEN_ARCACHE  ( DDR3_AXCACHE            ),
+            .S0_AXI_GEN_ARCACHE  ( DDR2_AXCACHE            ),
             .S0_AXI_GEN_ARPROT   ( s_axi_arprot            ),
             .S0_AXI_GEN_ARQOS    ( s_axi_arqos             ),
             .S0_AXI_GEN_ARVALID  ( s_axi_arvalid           ),
@@ -193,7 +193,7 @@ module ddr3_channel_wrapper # (
         assign to_clk_conv_axi_awregion = '0;
         assign to_clk_conv_axi_arregion = '0;
 
-        // AXI dwidth converter from MBUS_DATA_WIDTH to 128 bit (AXI user interface DDR3 data width)
+        // AXI dwidth converter from MBUS_DATA_WIDTH to 128 bit (AXI user interface DDR2 data width)
         xlnx_axi_dwidth_to128_converter axi_dwidth_conv_u (
             .s_axi_aclk     ( clock_i        ),
             .s_axi_aresetn  ( reset_ni       ),
@@ -279,7 +279,7 @@ module ddr3_channel_wrapper # (
 
     // AXI Clock converter from the main clock domain to ui_clk - the data width is 128 bit
     axi_clock_converter_wrapper # (
-        .LOCAL_DATA_WIDTH   ( DDR3_CHANNEL_DATA_WIDTH ),
+        .LOCAL_DATA_WIDTH   ( DDR2_CHANNEL_DATA_WIDTH ),
         .LOCAL_ADDR_WIDTH   ( LOCAL_ADDR_WIDTH        ),
         .LOCAL_ID_WIDTH     ( LOCAL_ID_WIDTH          )
     ) axi_clk_conv_u (
@@ -371,23 +371,22 @@ module ddr3_channel_wrapper # (
         .m_axi_rready   ( clk_conv_to_mig_axi_rready    )
     );
 
-    xlnx_ddr3_mig ddr3_mig_u (
-        // DDR3 interface - to the physical memory
-        .ddr3_addr           ( ddr3_addr    ),
-        .ddr3_ba             ( ddr3_ba      ),
-        .ddr3_ras_n          ( ddr3_ras_n   ),
-        .ddr3_cas_n          ( ddr3_cas_n   ),
-        .ddr3_we_n           ( ddr3_we_n    ),
-        .ddr3_reset_n        ( ddr3_reset_n ),
-        .ddr3_ck_p           ( ddr3_ck_p    ),
-        .ddr3_ck_n           ( ddr3_ck_n    ),
-        .ddr3_cke            ( ddr3_cke     ),
-        .ddr3_cs_n           ( ddr3_cs_n    ),
-        .ddr3_dm             ( ddr3_dm      ),
-        .ddr3_odt            ( ddr3_odt     ),
-        .ddr3_dq             ( ddr3_dq      ),
-        .ddr3_dqs_p          ( ddr3_dqs_p   ),
-        .ddr3_dqs_n          ( ddr3_dqs_n   ),
+    xlnx_ddr2_mig ddr2_mig_u (
+        // DDR2 interface - to the physical memory
+        .ddr2_addr           ( ddr2_addr    ),
+        .ddr2_ba             ( ddr2_ba      ),
+        .ddr2_ras_n          ( ddr2_ras_n   ),
+        .ddr2_cas_n          ( ddr2_cas_n   ),
+        .ddr2_we_n           ( ddr2_we_n    ),
+        .ddr2_ck_p           ( ddr2_ck_p    ),
+        .ddr2_ck_n           ( ddr2_ck_n    ),
+        .ddr2_cke            ( ddr2_cke     ),
+        .ddr2_cs_n           ( ddr2_cs_n    ),
+        .ddr2_dm             ( ddr2_dm      ),
+        .ddr2_odt            ( ddr2_odt     ),
+        .ddr2_dq             ( ddr2_dq      ),
+        .ddr2_dqs_p          ( ddr2_dqs_p   ),
+        .ddr2_dqs_n          ( ddr2_dqs_n   ),
 
         // Clocking and reset
         .sys_clk_i           ( sys_clk_i             ),
@@ -403,7 +402,6 @@ module ddr3_channel_wrapper # (
         .mmcm_locked         ( mmcm_locked           ),
         .aresetn             ( ui_rstn               ),
         .init_calib_complete ( init_calib_complete_o ),
-        .device_temp         ( /* empty */           ),
 
         // Unused controller request ports
         .app_sr_req          ( 1'b0 ),
@@ -414,9 +412,9 @@ module ddr3_channel_wrapper # (
         .app_zq_ack          (      ),
 
         // AXI4 interface, on ui_clk. The crossbar has already decoded the
-        // range, so only the offset within the 256 MiB is kept.
+        // range, so only the offset within the 128 MiB is kept.
         .s_axi_awid          ( clk_conv_to_mig_axi_awid    ),
-        .s_axi_awaddr        ( clk_conv_to_mig_axi_awaddr[DDR3_CHANNEL_ADDRESS_WIDTH-1:0] ),
+        .s_axi_awaddr        ( clk_conv_to_mig_axi_awaddr[DDR2_CHANNEL_ADDRESS_WIDTH-1:0] ),
         .s_axi_awlen         ( clk_conv_to_mig_axi_awlen   ),
         .s_axi_awsize        ( clk_conv_to_mig_axi_awsize  ),
         .s_axi_awburst       ( clk_conv_to_mig_axi_awburst ),
@@ -436,7 +434,7 @@ module ddr3_channel_wrapper # (
         .s_axi_bresp         ( clk_conv_to_mig_axi_bresp   ),
         .s_axi_bvalid        ( clk_conv_to_mig_axi_bvalid  ),
         .s_axi_arid          ( clk_conv_to_mig_axi_arid    ),
-        .s_axi_araddr        ( clk_conv_to_mig_axi_araddr[DDR3_CHANNEL_ADDRESS_WIDTH-1:0] ),
+        .s_axi_araddr        ( clk_conv_to_mig_axi_araddr[DDR2_CHANNEL_ADDRESS_WIDTH-1:0] ),
         .s_axi_arlen         ( clk_conv_to_mig_axi_arlen   ),
         .s_axi_arsize        ( clk_conv_to_mig_axi_arsize  ),
         .s_axi_arburst       ( clk_conv_to_mig_axi_arburst ),

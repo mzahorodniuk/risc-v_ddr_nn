@@ -12,14 +12,14 @@
 # Expects the hardware manager to be open already (open_hw_manager.tcl).
 # Input args (optional):
 #    -argv0: DDR base address (default 0x10000000)
-#    -argv1: DDR size in bytes (default 0x10000000, 256 MiB)
+#    -argv1: DDR size in bytes (default 0x08000000, 128 MiB)
 
 if { $argc >= 2 } {
     set DDR_BASE [lindex $argv 0]
     set DDR_SIZE [lindex $argv 1]
 } else {
     set DDR_BASE 0x10000000
-    set DDR_SIZE 0x10000000
+    set DDR_SIZE 0x08000000
 }
 
 set_msg_config -id {Labtoolstcl 44-481} -limit 99999

@@ -1,6 +1,6 @@
 # Import IP
-# VCO = 1000 MHz. clk_100 also drives the DDR3 MIG system clock input and
-# clk_200 its IDELAYCTRL reference (xlnx_ddr3_mig).
+# VCO = 1000 MHz. clk_100 also drives the DDR2 MIG system clock input and
+# clk_200 its IDELAYCTRL reference (xlnx_ddr2_mig).
 create_ip -name clk_wiz -vendor xilinx.com -library ip -version 6.0 -module_name $::env(IP_NAME)
 
 # Configure IP

@@ -57,9 +57,9 @@ vio_%:
 		-source ${XILINX_SCRIPTS_UTILS_ROOT}/open_hw_manager.tcl \
 		-source ${XILINX_SCRIPTS_UTILS_ROOT}/vio_reset.tcl -tclargs $@
 
-# DDR3 smoke test over jtag2axi (embedded profile, Arty A7-35T)
+# DDR smoke test over jtag2axi (embedded profile, Nexys A7-100T DDR2, 128 MiB)
 DDR3_BASE ?= 0x10000000
-DDR3_SIZE ?= 0x10000000
+DDR3_SIZE ?= 0x08000000
 ddr3_test:
 	${XILINX_VIVADO_ENV} ${XILINX_VIVADO} \
 		-source ${XILINX_SCRIPTS_UTILS_ROOT}/open_hw_manager.tcl \

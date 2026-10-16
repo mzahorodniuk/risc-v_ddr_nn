@@ -68,7 +68,7 @@ import simplyv_pkg::*;
     `include "simplyv_pcie.svh"
     `include "simplyv_ddr4.svh"
 `elsif EMBEDDED
-    `include "simplyv_ddr3.svh"
+    `include "simplyv_ddr2.svh"
 `endif
 
 ///////////////////////
@@ -89,14 +89,14 @@ module simplyv (
         // GPIOs
         input  logic [GPIO_IN_WIDTH  -1 : 0]  gpio_in_i,
         output logic [GPIO_OUT_WIDTH -1 : 0]  gpio_out_o
-    // DDR3 channel 0, only when the config flow maps DDR3CH_0 (its own clock
+    // DDR2 channel 0, only when the config flow maps DDR3CH_0 (its own clock
     // domain makes it emit the DDR3CH_0_HAS_CLOCK_DOMAIN define)
     `ifdef DDR3CH_0_HAS_CLOCK_DOMAIN
         ,
-        // DDR3 calibration done (board LED)
-        output logic ddr3_calib_led_o,
-        // DDR3 channel 0 interface
-        `DEFINE_DDR3_PORTS
+        // DDR2 calibration done (board LED)
+        output logic ddr2_calib_led_o,
+        // DDR2 channel 0 interface
+        `DEFINE_DDR2_PORTS
     `endif
     `elsif HPC
         // DDR4 Channel 0 differential clock
@@ -146,7 +146,7 @@ module simplyv (
     logic clk_MBUS_50MHz;
     logic clk_MBUS_100MHz;
     logic clk_MBUS_250MHz;      // HPC ONLY
-    logic clk_MBUS_200MHz;      // EMBEDDED ONLY (DDR3 MIG reference clock)
+    logic clk_MBUS_200MHz;      // EMBEDDED ONLY (DDR2 MIG reference clock)
     // DDR4CH_x
     logic clk_DDR4CH_0_300MHz, clk_DDR4CH_1_300MHz;
     // Clint real-time clock
@@ -1442,40 +1442,39 @@ module simplyv (
 
 `ifdef DDR3CH_0_HAS_CLOCK_DOMAIN
     ////////////////////
-    // DDR3 Channel 0 //
+    // DDR2 Channel 0 //
     ////////////////////
 
-    // DDR3L on the Arty A7-35T, on MBUS. The wrapper crosses from the main
+    // DDR2 on the Nexys A7-100T, on MBUS. The wrapper crosses from the main
     // clock domain to the MIG's own ui_clk internally.
-    ddr3_channel_wrapper # (
+    ddr2_channel_wrapper # (
         .ENABLE_CACHE       ( 1               ),
         .LOCAL_DATA_WIDTH   ( MBUS_DATA_WIDTH ),
         .LOCAL_ADDR_WIDTH   ( MBUS_ADDR_WIDTH ),
         .LOCAL_ID_WIDTH     ( MBUS_ID_WIDTH   )
-    ) ddr3_channel_0_wrapper_u (
+    ) ddr2_channel_0_wrapper_u (
         .clock_i                ( MBUS_clk          ),
         .reset_ni               ( MBUS_rstn         ),
         // MIG system and reference clocks
         .sys_clk_i              ( clk_MBUS_100MHz   ),
         .clk_ref_i              ( clk_MBUS_200MHz   ),
-        // Connect DDR3 channel 0
-        .ddr3_addr              ( ddr3_addr         ),
-        .ddr3_ba                ( ddr3_ba           ),
-        .ddr3_ras_n             ( ddr3_ras_n        ),
-        .ddr3_cas_n             ( ddr3_cas_n        ),
-        .ddr3_we_n              ( ddr3_we_n         ),
-        .ddr3_reset_n           ( ddr3_reset_n      ),
-        .ddr3_ck_p              ( ddr3_ck_p         ),
-        .ddr3_ck_n              ( ddr3_ck_n         ),
-        .ddr3_cke               ( ddr3_cke          ),
-        .ddr3_cs_n              ( ddr3_cs_n         ),
-        .ddr3_dm                ( ddr3_dm           ),
-        .ddr3_odt               ( ddr3_odt          ),
-        .ddr3_dq                ( ddr3_dq           ),
-        .ddr3_dqs_p             ( ddr3_dqs_p        ),
-        .ddr3_dqs_n             ( ddr3_dqs_n        ),
+        // Connect DDR2 channel 0
+        .ddr2_addr              ( ddr2_addr         ),
+        .ddr2_ba                ( ddr2_ba           ),
+        .ddr2_ras_n             ( ddr2_ras_n        ),
+        .ddr2_cas_n             ( ddr2_cas_n        ),
+        .ddr2_we_n              ( ddr2_we_n         ),
+        .ddr2_ck_p              ( ddr2_ck_p         ),
+        .ddr2_ck_n              ( ddr2_ck_n         ),
+        .ddr2_cke               ( ddr2_cke          ),
+        .ddr2_cs_n              ( ddr2_cs_n         ),
+        .ddr2_dm                ( ddr2_dm           ),
+        .ddr2_odt               ( ddr2_odt          ),
+        .ddr2_dq                ( ddr2_dq           ),
+        .ddr2_dqs_p             ( ddr2_dqs_p        ),
+        .ddr2_dqs_n             ( ddr2_dqs_n        ),
         // Calibration status
-        .init_calib_complete_o  ( ddr3_calib_led_o  ),
+        .init_calib_complete_o  ( ddr2_calib_led_o  ),
         // Slave interface
         .s_axi_awid           ( MBUS_to_DDR3CH_0_axi_awid     ),
         .s_axi_awaddr         ( MBUS_to_DDR3CH_0_axi_awaddr   ),
