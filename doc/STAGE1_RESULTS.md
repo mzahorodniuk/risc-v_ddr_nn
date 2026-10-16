@@ -313,7 +313,25 @@ of reach for every Stage 1 configuration: even inference alone exceeds the
 
 ### 6.4 The CPU, not the memory, bounds the workload
 
-At 6-10 cycles per instruction from BRAM, a load that costs +4 cycles in DDR3 is
+`ae_ride` reads `minstret` next to `mcycle`, so each stage also reports
+instructions retired and CPI (hop 104, 2,166 windows, cached bitstream):
+
+| Network in | stage | instructions/window | cycles/window | CPI |
+|---|---|---|---|---|
+| DDR3 | feature extraction | 21,656 | 106,201 | 4.90 |
+| DDR3 | inference | 12,202 | 70,566 | 5.78 |
+| DDR3 | total | 33,858 | 176,767 | 5.22 |
+| BRAM | feature extraction | 21,656 | 106,200 | 4.90 |
+| BRAM | inference | 12,194 | 63,832 | 5.23 |
+| BRAM | total | 33,850 | 170,032 | 5.02 |
+
+Cycle counts agree with §6.3 to within 8 cycles, so the extra counter reads do
+not disturb the measurement. Instruction counts vary by under 0.6% between
+rides (data-dependent branches only). Even with everything in BRAM the core
+needs about 5 cycles per instruction: instructions are fetched from BRAM over
+the shared MBUS crossbar, not from a tightly coupled memory. Moving the network
+to DDR3 raises inference CPI only from 5.23 to 5.78. At ~5 cycles per
+instruction, a load that costs +4 cycles in DDR3 is
 a small fraction of a window's ~170k cycles. Faster memory alone cannot close
 the gap to hop 1. That is the motivation for Stage 2: take compute off the core.
 

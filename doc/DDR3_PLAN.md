@@ -47,7 +47,8 @@ Decisions already taken (do not reopen):
 
 Terminology for the write-up: BRAM here is on-chip SRAM on the shared MBUS
 crossbar, **not** a true TCM (no direct core port), which is why the core runs
-at 6-10 cycles per instruction.
+at about 5 cycles per instruction (measured with `minstret` in `ae_ride`: 4.90
+for feature extraction, 5.23-5.78 for inference; `STAGE1_RESULTS.md` §6.4).
 
 ---
 
@@ -619,3 +620,12 @@ Known quirks:
   `GDB_PORT=3014` found the tap while the Arty's OpenOCD kept port 3004.
   Vivado resolved `.../Digilent/210292B065FF*` to `xc7a100t_0` with both
   boards connected. Same change in `~/riscv_co-processor`.
+- 2026-10-16 — **Instructions and CPI in `ae_ride`.** The owner asked for
+  `minstret`. `ae_kernel.h` gains `rd_minstret()`; `ae_ride` reads it next to
+  `mcycle` at the three timing points and prints instructions and CPI per stage,
+  per ride and in total. On the Arty (`build/` bitstream, hop 104, PASS
+  bit-exact): network in DDR3 176,767 cycles/window (before: 176,769), 33,858
+  instructions, CPI 5.22 (features 4.90, inference 5.78); network in BRAM
+  170,032 cycles, 33,850 instructions, CPI 5.02 (inference 5.23). The earlier
+  "6-10 cycles per instruction" was an estimate; corrected in §1 and in
+  `STAGE1_RESULTS.md` §6.4.

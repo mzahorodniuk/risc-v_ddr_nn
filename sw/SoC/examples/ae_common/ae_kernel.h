@@ -29,6 +29,13 @@ static inline uint32_t rd_mcycle(void)
     return v;
 }
 
+static inline uint32_t rd_minstret(void)
+{
+    uint32_t v;
+    __asm__ volatile ("csrr %0, minstret" : "=r"(v) :: "memory");
+    return v;
+}
+
 static inline void enable_perf_counters(void)
 {
     __asm__ volatile ("csrw 0x320, zero" ::: "memory");

@@ -19,6 +19,10 @@
 //   System Cache or not, depending on the bitstream. The ride (1.4 MB) is ~45x the 32 KiB cache, so unlike ae_opt_ddr
 //   this also measures misses. Cycles are counted per window around
 //   extract_features() + infer(), as in ae_opt.
+//
+//   minstret is read next to mcycle at each of the three points, so each stage
+//   also reports instructions retired and CPI (cycles per instruction). Each
+//   counter read adds one instruction to the other counter's interval.
 
 #include "simplyv.h"
 #include <stdint.h>
@@ -32,6 +36,12 @@
 #define RIDE_MAGIC   0x45444952u    // 'RIDE'
 #define RIDE_VERSION 1u
 #define MAX_REPORTED_MISMATCHES 8
+
+// cycles per instruction, x100, rounded
+static uint32_t cpi100(uint64_t cyc, uint64_t ins)
+{
+    return ins ? (uint32_t)((cyc * 100 + ins / 2) / ins) : 0;
+}
 
 typedef struct {
     uint32_t magic;
@@ -78,25 +88,27 @@ int main(void)
 #else
     printf("network in BRAM at 0x%08x\n\r\n\r", (uint32_t)ae_qw0);
 #endif
-    printf("ride            windows  mean score   feat cyc   inf cyc\n\r");
+    printf("ride            windows  mean score   feat cyc   inf cyc  feat ins   inf ins  feat CPI  inf CPI\n\r");
 
     uint32_t w = 0, bad = 0;
     uint64_t feat_all = 0, inf_all = 0;
+    uint64_t feat_ins_all = 0, inf_ins_all = 0;
     uint32_t tmin = 0xffffffffu, tmax = 0, first = 0;
 
     for (uint32_t r = 0; r < hdr->n_rides; r++) {
         const int16_t (*ride)[3] = samples + rides[r].sample_offset;
         const uint32_t n = rides[r].n_samples;
         uint64_t feat_ride = 0, inf_ride = 0;
+        uint64_t feat_ins_ride = 0, inf_ins_ride = 0;
         int64_t score_ride = 0;
         uint32_t nw = 0;
 
         for (uint32_t s = 0; s + N_SAMP <= n; s += hop) {
-            BARRIER(); uint32_t t0 = rd_mcycle(); BARRIER();
+            BARRIER(); uint32_t t0 = rd_mcycle(); uint32_t i0 = rd_minstret(); BARRIER();
             extract_features(ride + s);
-            BARRIER(); uint32_t t1 = rd_mcycle(); BARRIER();
+            BARRIER(); uint32_t t1 = rd_mcycle(); uint32_t i1 = rd_minstret(); BARRIER();
             infer();
-            BARRIER(); uint32_t t2 = rd_mcycle(); BARRIER();
+            BARRIER(); uint32_t t2 = rd_mcycle(); uint32_t i2 = rd_minstret(); BARRIER();
 
             int32_t score = ae_score();
             if (score != expected[w]) {
@@ -112,6 +124,8 @@ int main(void)
             if (t > tmax) tmax = t;
             feat_ride  += t1 - t0;
             inf_ride   += t2 - t1;
+            feat_ins_ride += i1 - i0;
+            inf_ins_ride  += i2 - i1;
             score_ride += score;
             nw++;
             w++;
@@ -119,21 +133,36 @@ int main(void)
 
         feat_all += feat_ride;
         inf_all  += inf_ride;
-        if (nw)
-            printf("%s %2u   %6u   %9u  %9u %9u\n\r",
+        feat_ins_all += feat_ins_ride;
+        inf_ins_all  += inf_ins_ride;
+        if (nw) {
+            uint32_t fc = cpi100(feat_ride, feat_ins_ride);
+            uint32_t ic = cpi100(inf_ride, inf_ins_ride);
+            printf("%s %2u   %6u   %9u  %9u %9u %9u %9u  %5u.%02u  %4u.%02u\n\r",
                    rides[r].label ? "faulty " : "healthy", rides[r].ride, nw,
                    (uint32_t)(score_ride / nw), (uint32_t)(feat_ride / nw),
-                   (uint32_t)(inf_ride / nw));
+                   (uint32_t)(inf_ride / nw), (uint32_t)(feat_ins_ride / nw),
+                   (uint32_t)(inf_ins_ride / nw), fc / 100, fc % 100, ic / 100, ic % 100);
+        }
     }
 
     uint32_t fa = w ? (uint32_t)(feat_all / w) : 0;
     uint32_t ia = w ? (uint32_t)(inf_all / w) : 0;
+    uint32_t fi = w ? (uint32_t)(feat_ins_all / w) : 0;
+    uint32_t ii = w ? (uint32_t)(inf_ins_all / w) : 0;
+    uint32_t fc = cpi100(feat_all, feat_ins_all);
+    uint32_t ic = cpi100(inf_all, inf_ins_all);
+    uint32_t tc = cpi100(feat_all + inf_all, feat_ins_all + inf_ins_all);
 
     printf("\n\r--- %u windows, hop %u ---\n\r", w, hop);
     printf("feature extraction : %u cycles\n\r", fa);
     printf("inference          : %u cycles\n\r", ia);
     printf("total per window   : %u cycles (min %u, max %u, first %u)\n\r",
            fa + ia, tmin, tmax, first);
+    printf("instructions       : %u feature + %u inference = %u per window\n\r",
+           fi, ii, fi + ii);
+    printf("CPI                : feature %u.%02u, inference %u.%02u, total %u.%02u\n\r",
+           fc / 100, fc % 100, ic / 100, ic % 100, tc / 100, tc % 100);
     printf("scores matching    : %u / %u\n\r", w - bad, hdr->n_windows);
 
     int ok = (bad == 0) && (w == hdr->n_windows);
