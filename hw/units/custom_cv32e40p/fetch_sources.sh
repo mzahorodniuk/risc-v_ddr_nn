@@ -64,5 +64,29 @@ printf "${YELLOW}[FETCH_SOURCES $IP_NAME] Swap in the FPGA clock gate${NC}\n"
 rm -f rtl/cv32e40p_sim_clock_gate.sv
 cp assets/cv32e40p_fpga_clock_gate.sv rtl/
 
+# Enable FP16 (Xf16) and BF16 (Xf16alt) next to FP32. The T-Head divider in
+# FPnew is FP32-only ($fatal otherwise), so switch to the PULP iterative
+# divider and add its sources, which the upstream flist leaves out
+printf "${YELLOW}[FETCH_SOURCES $IP_NAME] Enable FP16 and BF16 with the PULP divider${NC}\n"
+cp ${CLONE_DIR}/rtl/vendor/pulp_platform_fpnew/src/fpnew_divsqrt_multi.sv rtl/
+for mvp_file in defs_div_sqrt_mvp control_mvp div_sqrt_top_mvp iteration_div_sqrt_mvp \
+                norm_div_sqrt_mvp nrbd_nrsc_mvp preprocess_mvp ; do
+    cp ${CLONE_DIR}/.bender/git/checkouts/fpu_div_sqrt_mvp-*/hdl/${mvp_file}.sv rtl/
+done;
+# FPnew includes "common_cells/registers.svh": flatten it into rtl like the
+# other units do
+cp ${CLONE_DIR}/rtl/vendor/pulp_platform_common_cells/include/common_cells/registers.svh rtl/
+sed -i 's#`include "common_cells/registers.svh"#`include "registers.svh"#' rtl/fpnew_*.sv
+sed -i 's/parameter bit C_XF16 = 1.b0;/parameter bit C_XF16 = 1'"'"'b1;/'       rtl/cv32e40p_pkg.sv
+sed -i 's/parameter bit C_XF16ALT = 1.b0;/parameter bit C_XF16ALT = 1'"'"'b1;/' rtl/cv32e40p_pkg.sv
+sed -i 's/\.PulpDivsqrt   (1.b0)/.PulpDivsqrt   (1'"'"'b1)/'                    rtl/cv32e40p_fp_wrapper.sv
+if ! grep -q "parameter bit C_XF16 = 1'b1;"    rtl/cv32e40p_pkg.sv ||
+   ! grep -q "parameter bit C_XF16ALT = 1'b1;" rtl/cv32e40p_pkg.sv ||
+   ! grep -q "\.PulpDivsqrt   (1'b1)"         rtl/cv32e40p_fp_wrapper.sv ||
+   [ ! -f rtl/div_sqrt_top_mvp.sv ] ; then
+    printf "${RED}[FETCH_SOURCES $IP_NAME] FPU patch did not apply${NC}\n"
+    return 1
+fi
+
 # Info
 printf "${GREEN}[FETCH_SOURCES $IP_NAME] Completed${NC}\n"
