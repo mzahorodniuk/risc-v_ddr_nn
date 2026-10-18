@@ -1,0 +1,2 @@
+# Intermediate models of the export scripts; the generated C is what builds
+gen/*.onnx
