@@ -48,6 +48,12 @@ while IFS= read -r filename; do
     fi
 done < "$FLIST"
 
+# The generic clock gate puts a latch and an AND on the core clock; use a
+# pass-through on the FPGA
+printf "${YELLOW}[FETCH_SOURCES $IP_NAME] Swap in the FPGA clock gate${NC}\n"
+rm -f rtl/prim_generic_clock_gating.sv
+cp assets/prim_fpga_clock_gating.sv rtl/
+
 # Info
 printf "${GREEN}[FETCH_SOURCES $IP_NAME] Completed${NC}\n"
 
