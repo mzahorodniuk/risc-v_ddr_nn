@@ -1,0 +1,6 @@
+core,export,format,code,text,rodata,data,bss,ddr,bram_end,model_code,model_data
+cv32e40p_fpu,onnx,fp32,bram,8896,7334,0,54,0,16348,354,6244
+cv32e40p_fpu,tvm,bw8a8,bram,10528,6153,0,364,0,17116,1688,5060
+cv32e40p_fpu,tvm,bw8a8-int,bram,10368,6125,0,241,0,16804,1606,5040
+cv32e40p_fpu,tvm,bw4a8,bram,10528,6153,0,364,0,17116,1688,5060
+cv32e40p_fpu,tvm,bw4a8-int,bram,10368,6125,0,241,0,16804,1606,5040

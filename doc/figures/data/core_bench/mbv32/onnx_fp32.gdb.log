@@ -1,0 +1,29 @@
+make: Entering directory '/home/misha/simplyv_ddr_nexys/sw/SoC/examples/ae_onnx'
+riscv32-unknown-elf-gdb -q -batch bin/ae_onnx.elf \
+	-ex 'set confirm off' \
+	-ex 'target extended-remote :3004' \
+	-ex 'load' \
+	-ex 'restore ../ae_ride/ride_hop104.bin binary 0x10100000' \
+	-ex 'b _exit_wfi_ok' \
+	-ex 'b _exit_wfi_error' \
+	-ex 'c'
+?? () at /home/misha/simplyv_ddr_nexys/sw/SoC/common/startup.s:28
+28	  jal x0, _reset_handler      # Entry 0
+Loading section .vector_table, size 0x80 lma 0x0
+Loading section .text, size 0x31a0 lma 0x80
+Loading section .rodata.str1.4, size 0x2e2 lma 0x3220
+Loading section .srodata.cst4, size 0x14 lma 0x3504
+Loading section .srodata, size 0x10 lma 0x3518
+Loading section .rodata, size 0x1898 lma 0x3528
+Loading section .eh_frame, size 0x3c lma 0x4dc0
+Loading section .rodata.__clz_tab, size 0x100 lma 0x4dfc
+Start address 0x00000080, load size 20218
+Transfer rate: 10 KB/sec, 2246 bytes/write.
+Restoring binary file ../ae_ride/ride_hop104.bin into memory (0x10100000 to 0x10250f0c)
+Breakpoint 1 at 0x174: file /home/misha/simplyv_ddr_nexys/sw/SoC/common/startup.s, line 207.
+Breakpoint 2 at 0x170: file /home/misha/simplyv_ddr_nexys/sw/SoC/common/startup.s, line 203.
+
+Breakpoint 1, _exit_wfi_ok () at /home/misha/simplyv_ddr_nexys/sw/SoC/common/startup.s:207
+207	  wfi
+[Inferior 1 (process 1) detached]
+make: Leaving directory '/home/misha/simplyv_ddr_nexys/sw/SoC/examples/ae_onnx'

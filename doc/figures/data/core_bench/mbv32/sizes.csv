@@ -1,0 +1,6 @@
+core,export,format,code,text,rodata,data,bss,ddr,bram_end,model_code,model_data
+mbv32,onnx,fp32,bram,12832,7326,0,54,0,20276,628,6244
+mbv32,tvm,bw8a8,bram,14560,6145,0,364,0,21132,1764,5060
+mbv32,tvm,bw8a8-int,bram,9888,6117,0,241,0,16324,1606,5040
+mbv32,tvm,bw4a8,bram,14560,6145,0,364,0,21132,1764,5060
+mbv32,tvm,bw4a8-int,bram,9888,6117,0,241,0,16324,1606,5040
