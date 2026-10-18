@@ -1,0 +1,8 @@
+format    by       healthy    faulty    margin  score err
+bw8a8     torch    13100.0   16055.9   +2955.9      3.02%
+bw8a8     tvm      13100.0   16055.9   +2955.9      3.02%
+bw8a8     ptq      13142.0   16068.1   +2926.1      2.00%
+bw4a8     torch    13668.6   16375.1   +2706.5      5.75%
+bw4a8     tvm      13668.6   16375.1   +2706.5      5.75%
+bw4a8     ptq      15147.2   17029.2   +1882.0     17.41%
+(healthy = highest healthy ride mean, faulty = lowest faulty ride mean, Q2.14 units; score err = mean |score - PyTorch fp32 score| / score; by: torch = the Brevitas model, tvm = the TVM module on the host, ptq = Brevitas before QAT)
