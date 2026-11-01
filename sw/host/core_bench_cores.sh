@@ -1,19 +1,12 @@
 #!/usr/bin/env bash
 # Description:
-#   Run programs of the core benchmark on every core: program each core's
-#   bitstream, check DDR, start its debugger (OpenOCD, or the XSDB backend for
-#   MicroBlaze-V), run sw/host/core_bench.sh, and put the board back on the
-#   CV32E40P+FPU bitstream at the end (doc/FP32_VS_TVM.md).
+#   core_bench.sh on every core: program each core's bitstream, check DDR, start
+#   its debugger, run, and restore the CV32E40P+FPU bitstream (doc/FP32_VS_TVM.md).
 #
 #     sw/host/core_bench_cores.sh <program> ...     e.g. onnx_fp32 tvm_bw8a8-int
 #
-#   CORES selects the cores (default: all five). Results go to
-#   doc/figures/data/core_bench/<core>/, logs of this script to $LOG_DIR
-#   (default /tmp). Every bitstream is reprogrammed before its runs: a core
-#   left idle for hours has twice been found hung on its first run.
-#
-#   Stops only the Nexys's OpenOCD (selected by its JTAG serial) and the
-#   hw_server / XSDB processes started after this script began, by PID.
+#   CORES (default all five). Results in doc/figures/data/core_bench/<core>/,
+#   logs in $LOG_DIR (/tmp). Stops only this board's tools, by PID.
 
 set -u
 

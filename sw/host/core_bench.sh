@@ -1,27 +1,16 @@
 #!/usr/bin/env bash
 # Description:
-#   Build and run the fp32 baseline (ae_onnx) and the Brevitas -> ONNX -> TVM
-#   models (ae_tvm) on one core and keep the UART of each run
-#   (doc/FP32_VS_TVM.md).
+#   Build and run sw/SoC/examples/ae_ride for every model on one core, keep each
+#   UART log (doc/FP32_VS_TVM.md). The debugger must already run for the board.
 #
-#     sw/host/core_bench.sh <core> <outdir> [<export>_<format> ...]
+#     sw/host/core_bench.sh <core> <outdir> [<program> ...]
 #
-#   <core> is one of the CORE values of the examples' Makefiles. Without a
-#   list, every program runs (onnx_fp32, tvm_*). A format ending in -int
-#   (tvm_bw8a8-int) is that model built with IO=int. Writes, per
-#   program, <outdir>/<export>_<format>.log (UART, host time in ms per line)
-#   and .gdb.log, and <outdir>/sizes.csv (one row per program built).
+#   <core>: a CORE of ae_model.mk. <program> = MODEL, "-int" = IO=int: onnx_fp32,
+#   tvm_bw8a8, tvm_bw8a8-int, tvm_bw4a8, tvm_bw4a8-int (default: all). Writes
+#   <outdir>/<program>.log, .gdb.log and sizes.csv.
 #
-#   The shared libraries are rebuilt for the core's ISA first. The debugger
-#   (OpenOCD, or hw_server for MicroBlaze-V) must already be running for the
-#   board; if its GDB port is not listening, the run waits 10 minutes, up to
-#   3 times, then the script stops with status 3. For MicroBlaze-V, XSDB
-#   (sw/host/mbv_reset.tcl) halts the hart before each run.
-#
-#   Environment: BUILD_ONLY=1 builds and sizes without running; GDB_PORT
-#   (default 3014 for OpenOCD, 3004 for hw_server); HOP (104); UART_SCREEN
-#   (screen session holding the UART, default nexys; empty reads
-#   $XILINX_UART_DEV directly); RUN_TIMEOUT (seconds per run, 2700).
+#   BUILD_ONLY=1, GDB_PORT, HOP (104), UART_SCREEN (nexys), RUN_TIMEOUT (2700 s),
+#   WEIGHTS (bram | ddr: the model's constants in DDR).
 
 set -u
 
@@ -35,6 +24,7 @@ HOP=${HOP:-104}
 UART_SCREEN=${UART_SCREEN-nexys}
 RUN_TIMEOUT=${RUN_TIMEOUT:-2700}
 BUILD_ONLY=${BUILD_ONLY:-0}
+WEIGHTS=${WEIGHTS:-bram}
 
 ONNX_FORMATS="fp32"
 TVM_FORMATS="bw8a8 bw8a8-int bw4a8 bw4a8-int"
@@ -89,11 +79,8 @@ sizes_of() {
 
 # Code and constant bytes of the model: the generated C
 model_of() {
-    local exp=$1 fmt=$2 dir=$3 objs
-    case $exp in
-        onnx) objs="$dir/obj/ae_model_$fmt.o" ;;
-        tvm)  objs=$(ls "$dir"/obj/*.o | grep -v -e '/main.o$' -e '/startup.o$') ;;
-    esac
+    local objs
+    objs=$(ls "$1"/*.o | grep -v '/main.o$')
     riscv32-unknown-elf-size -A $objs | awk '
         $1 ~ /^\.text/ { c += $2 } $1 ~ /^\.(s?rodata|s?data)/ { d += $2 }
         END { printf "%d,%d", c, d }'
@@ -111,28 +98,30 @@ wait_board() {
     gdb_up
 }
 
-# make arguments for a format: <format>-int is <format> built with IO=int
-fmt_args() {
+# make arguments of a program: <export>_<format>, <format>-int = IO=int
+prog_args() {
     case $1 in
-        *-int) echo "FORMAT=${1%-int} IO=int" ;;
-        *)     echo "FORMAT=$1" ;;
+        *-int) echo "MODEL=${1%-int} IO=int WEIGHTS=$WEIGHTS" ;;
+        *)     echo "MODEL=$1 WEIGHTS=$WEIGHTS" ;;
     esac
 }
+# its variant: ELF bin/ae_ride_<variant>.elf, objects obj/<variant>/
+variant_of() { echo "${1}_$WEIGHTS"; }
 
 run_one() {
-    local exp=$1 fmt=$2 dir=$3 base=$OUT/${1}_$2
+    local p=$1 base=$OUT/$1
     local uart_args=(--out "$base.log" --until "RESULT:" --timeout "$RUN_TIMEOUT")
     if [ -n "$UART_SCREEN" ]; then uart_args+=(--screen "$UART_SCREEN"); fi
 
     # hw_server's GDB stub only takes a connection while the hart is halted
     case $CORE in
-        mbv32*) xsdb "$ROOT/sw/host/mbv_reset.tcl" > "$base.xsdb.log" 2>&1 ;;
+        mbv32*) xsdb "$ROOT/sw/host/core_bench_mbv_reset.tcl" > "$base.xsdb.log" 2>&1 ;;
     esac
 
-    python3 "$ROOT/sw/host/uart_log.py" "${uart_args[@]}" 2> "$base.uart.err" &
+    python3 "$ROOT/sw/host/board_uart.py" "${uart_args[@]}" 2> "$base.uart.err" &
     local uart_pid=$!
     sleep 1
-    timeout "$RUN_TIMEOUT" make -C "$dir" run CORE=$CORE $(fmt_args $fmt) HOP=$HOP GDB_PORT=$GDB_PORT \
+    timeout "$RUN_TIMEOUT" make -C "$EX/ae_ride" run CORE=$CORE $(prog_args $p) HOP=$HOP GDB_PORT=$GDB_PORT \
         > "$base.gdb.log" 2>&1
     # Let the last lines arrive, then stop the logger if it has not seen RESULT
     for _ in $(seq 20); do kill -0 $uart_pid 2>/dev/null || break; sleep 0.5; done
@@ -143,17 +132,16 @@ run_one() {
 
 status=0
 for p in $PROGS; do
-    exp=${p%%_*}; fmt=${p#*_}
-    dir=$EX/ae_$exp
-    log "$CORE $exp $fmt: build"
-    make -s -C "$dir" clean > /dev/null
-    if ! make -s -C "$dir" bin/ae_$exp.bin CORE=$CORE $(fmt_args $fmt) > "$OUT/${p}.build.log" 2>&1; then
-        log "$CORE $exp $fmt: BUILD FAILED (see ${p}.build.log)"
+    exp=${p%%_*}; fmt=${p#*_}; v=$(variant_of $p)
+    log "$CORE $p: build"
+    make -s -C "$EX/ae_ride" clean > /dev/null
+    if ! make -s -C "$EX/ae_ride" all CORE=$CORE $(prog_args $p) > "$OUT/${p}.build.log" 2>&1; then
+        log "$CORE $p: BUILD FAILED (see ${p}.build.log)"
         status=1
         continue
     fi
     rm -f "$OUT/${p}.build.log"
-    echo "$CORE,$exp,$fmt,bram,$(sizes_of "$dir/bin/ae_$exp.elf"),$(model_of $exp $fmt "$dir")" >> "$SIZES"
+    echo "$CORE,$exp,$fmt,$WEIGHTS,$(sizes_of "$EX/ae_ride/bin/ae_ride_$v.elf"),$(model_of "$EX/ae_ride/obj/$v")" >> "$SIZES"
     [ "$BUILD_ONLY" = 1 ] && continue
 
     ok=0
@@ -162,14 +150,14 @@ for p in $PROGS; do
             log "board not available; stopping"
             exit 3
         fi
-        log "$CORE $exp $fmt: run (attempt $attempt)"
-        if run_one $exp $fmt "$dir"; then ok=1; break; fi
-        log "$CORE $exp $fmt: GDB did not reach _exit_wfi_*"
+        log "$CORE $p: run (attempt $attempt)"
+        if run_one $p; then ok=1; break; fi
+        log "$CORE $p: GDB did not reach _exit_wfi_*"
     done
     if [ $ok = 1 ]; then
-        log "$CORE $exp $fmt: $(grep -h -o 'RESULT: [A-Z]*' "$OUT/$p.log" | tail -1)"
+        log "$CORE $p: $(grep -h -o 'RESULT: [A-Z]*' "$OUT/$p.log" | tail -1)"
     else
-        log "$CORE $exp $fmt: FAIL (no exit after 2 attempts)"
+        log "$CORE $p: FAIL (no exit after 2 attempts)"
         status=1
     fi
 done

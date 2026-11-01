@@ -159,7 +159,7 @@ Code, stack and activations are always in BRAM.
   features), `infer()` (integer AE 21→32→2→32→21, int12 weights, int32
   accumulators), score = Σ|reconstruction − features|.
 - Expected results: `golden.h` (8 windows) and, for whole rides,
-  `sw/host/ae_ride_export.py`. It calls the reference's own window slicing,
+  `sw/host/ae_ride.py`. It calls the reference's own window slicing,
   `fixed_features` and `int_forward`, after checking that the reference network
   is identical to `weights_i12.h`. The device compares every score and counts
   mismatches.
@@ -484,7 +484,7 @@ summary, `report_timing -hold`, and the device view for the floorplan.
 Every test was run 30 times on the current cached build (`build/`, clock-gate
 fix, timing met) on 2026-10-05. The campaign driver and the statistics script
 live in the Stage 2 repository, next to its board scripts:
-`~/riscv_co-processor/sw/host/campaign_dram.sh` and `campaign_stats.py`. The raw
+`sw/host/campaign_dram.sh` and `campaign_stats.py`. The raw
 UART and Vivado logs, the per-run table (`runs.csv`) and the full statistics
 (`stats.md`) are in `~/riscv_co-processor/doc/figures/data/campaign/arty_ddr/`.
 

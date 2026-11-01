@@ -34,8 +34,13 @@ FHI rides ── 208-sample windows, 21 Q2.14 features ── PyTorch training
                          └──────────────── RISC-V GCC 15, -march per core ─────────┘
 ```
 
-- **fp32 baseline** (`sw/SoC/examples/ae_onnx`): `scripts/export_onnx.py`.
-- **w8a8, w4a8** (`sw/SoC/examples/ae_tvm`): `scripts/export_tvm.py`. TVM's
+Programs: `sw/SoC/examples/ae_ride` (whole dataset, the numbers below) and
+`ae_bench` (8 golden windows), both with `MODEL=onnx_fp32|tvm_bw8a8|tvm_bw4a8`,
+`IO=float|int`, `WEIGHTS=bram|ddr`, `CORE=...` (`ae_common/ae_model.mk`); the
+generated models are in `sw/SoC/examples/ae_common/models/`.
+
+- **fp32 baseline** (`MODEL=onnx_fp32`): `scripts/cpu_fp32.py`.
+- **w8a8, w4a8** (`MODEL=tvm_bw8a8`, `tvm_bw4a8`): `scripts/cpu_tvm.py`. TVM's
   host build of each model equals the Brevitas model exactly; after
   FakeQuantizationToInteger no float op is left between input and output.
   `IO=int` cuts the graph at its input quantize and output dequantize and
@@ -99,11 +104,15 @@ source /tools/Xilinx/Vivado/2024.2/settings64.sh
 export PATH=/opt/riscv32/bin:$PATH
 cd ~/simplyv_ddr_nexys && source settings.sh embedded nexys_a7_100t
 
-# models (gen/ is committed; only to regenerate)
-make -C sw/SoC/examples/ae_onnx gen     # ~/maintenance_prediction/.venv: onnx, onnxruntime, emx-onnx-cgen
-make -C sw/SoC/examples/ae_tvm gen      # ~/tvm-env + ~/tvm-0.16 (see below)
+# models (ae_common/models/ is committed; only to regenerate)
+make -C sw/SoC/examples/ae_ride gen MODEL=onnx_fp32   # ~/maintenance_prediction/.venv: onnx, onnxruntime, emx-onnx-cgen
+make -C sw/SoC/examples/ae_ride gen MODEL=tvm_bw8a8   # all TVM models; ~/tvm-env + ~/tvm-0.16 (see below)
 
-# one program on one core (debugger running: OpenOCD on 3014, or XSDB for MicroBlaze-V)
+# one model by hand (OpenOCD listening on GDB_PORT)
+make -C sw/SoC/examples/ae_ride run MODEL=tvm_bw8a8 IO=int WEIGHTS=ddr HOP=104 GDB_PORT=3014
+make -C sw/SoC/examples/ae_bench run MODEL=onnx_fp32 WEIGHTS=bram GDB_PORT=3014
+
+# programs on one core (debugger running: OpenOCD on 3014, or XSDB for MicroBlaze-V); WEIGHTS=ddr for DDR
 sw/host/core_bench.sh cv32e40p_int out/ onnx_fp32 tvm_bw8a8-int
 # all programs on every core: programs each bitstream, starts the debugger, restores the FPU bitstream
 sw/host/core_bench_cores.sh onnx_fp32 tvm_bw8a8 tvm_bw8a8-int tvm_bw4a8 tvm_bw4a8-int
@@ -124,10 +133,10 @@ them and they need newer ml_dtypes). Run with
 
 - `QuantToQCDQ` converts only Quant nodes of ≤ 8 bits; the 32-bit bias
   quantizers would stay as QONNX `Quant`, which TVM's ONNX frontend rejects.
-  `export_tvm.py` rewrites them as `DequantizeLinear(int32, scale)`, the
+  `cpu_tvm.py` rewrites them as `DequantizeLinear(int32, scale)`, the
   standard QDQ form of a bias.
 - MicroBlaze-V's GDB stub (hw_server, port 3004) only accepts a connection
   while the hart is halted; `core_bench.sh` halts it with
-  `sw/host/mbv_reset.tcl` before each run.
+  `sw/host/core_bench_mbv_reset.tcl` before each run.
 - A core left idle for hours was twice found hung on its first run;
   `core_bench_cores.sh` reprograms every bitstream before its runs.

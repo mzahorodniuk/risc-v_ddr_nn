@@ -1,23 +1,17 @@
-// Shared integer-autoencoder kernel.
-//
-// Extracted verbatim from ae_opt/src/main.c so that ae_opt (golden-window
-// baseline) and ae_stream (point-by-point UART input) run the *same* compute
-// and remain comparable cycle for cycle. Changing anything here changes the
-// Stage 1 baseline -- re-verify ae_opt bit-exactly against golden.h afterwards.
-//
-// The optimisation notes that justify this shape live in ae_opt/src/main.c.
+// Feature extraction of one window, shared by ae_bench and ae_ride: the 21
+// Q2.14 features of 208 int16 samples (3 axes) into feat[], bit-exact with the
+// reference's fixed_features(). Also the cycle and instruction counters.
 
-#ifndef AE_KERNEL_H
-#define AE_KERNEL_H
+#ifndef AE_FEATURES_H
+#define AE_FEATURES_H
 
 #include <stdint.h>
 
-#include "weights_i12.h"
 #include "golden.h"
 
 #define N_SAMP       AE_WINDOW
 #define N_FEAT       AE_N_FEAT
-#define FEAT_SHIFT   AE_FEAT_SHIFT
+#define FEAT_SHIFT   14             // features are Q2.14
 #define FEAT_SCALE   (1 << FEAT_SHIFT)
 #define RECIP_SHIFT  22
 #define RECIP_N      20165
@@ -64,17 +58,7 @@ static int32_t div_n(int64_t v)
     return        (int32_t)(-((-v * RECIP_N + half) >> RECIP_SHIFT));
 }
 
-static int32_t rshift_round(int64_t v, int shift)
-{
-    const int64_t half = (int64_t)1 << (shift - 1);
-    if (v >= 0) return (int32_t)(( v + half) >> shift);
-    return        (int32_t)(-((-v + half) >> shift));
-}
-
 static int16_t feat[N_FEAT];
-static int16_t in0[AE_L0_IN];
-static int16_t a0[AE_L0_OUT], a1[AE_L1_OUT], a2[AE_L2_OUT];
-static int16_t recon[AE_L3_OUT];
 
 ////////////////////////////////////////
 //  fused single-pass feature extract //
@@ -155,53 +139,4 @@ static __attribute__((noinline)) void extract_features(const int16_t win[][3])
     }
 }
 
-////////////////////////////////
-//  inference                 //
-////////////////////////////////
-
-static void layer_i(const int16_t *w, const int32_t *b, const int32_t *m,
-                    const int16_t *in, int16_t *out,
-                    int n_in, int n_out, int relu, int clamp)
-{
-    for (int o = 0; o < n_out; o++) {
-        const int16_t *wr = w + (unsigned)o * n_in;
-        int32_t acc = b[o];
-        for (int i = 0; i < n_in; i++)
-            acc += (int32_t)in[i] * (int32_t)wr[i];
-        if (relu && acc < 0) acc = 0;
-        int32_t y = rshift_round((int64_t)acc * m[o], AE_REQUANT_SHIFT);
-        if (clamp) {
-            if (y >  AE_ACT_QMAX) y =  AE_ACT_QMAX;
-            if (y < -AE_ACT_QMAX) y = -AE_ACT_QMAX;
-        }
-        out[o] = (int16_t)y;
-    }
-}
-
-static __attribute__((noinline)) void infer(void)
-{
-    for (int i = 0; i < N_FEAT; i++) {
-        int32_t c = rshift_round((int64_t)feat[i] * AE_IN_SCALE_RECIP_Q30, 30);
-        if (c >  AE_ACT_QMAX) c =  AE_ACT_QMAX;
-        if (c < -AE_ACT_QMAX) c = -AE_ACT_QMAX;
-        in0[i] = (int16_t)c;
-    }
-    layer_i(ae_qw0, ae_qb0, ae_qm0, in0, a0, AE_L0_IN, AE_L0_OUT, AE_L0_RELU, 1);
-    layer_i(ae_qw1, ae_qb1, ae_qm1, a0,  a1, AE_L1_IN, AE_L1_OUT, AE_L1_RELU, 1);
-    layer_i(ae_qw2, ae_qb2, ae_qm2, a1,  a2, AE_L2_IN, AE_L2_OUT, AE_L2_RELU, 1);
-    layer_i(ae_qw3, ae_qb3, ae_qm3, a2, recon, AE_L3_IN, AE_L3_OUT, AE_L3_RELU, 0);
-}
-
-// Mean absolute reconstruction error over the 21 features.
-// Call after extract_features() + infer().
-static inline int32_t ae_score(void)
-{
-    int32_t score = 0;
-    for (int i = 0; i < N_FEAT; i++) {
-        int32_t d = (int32_t)recon[i] - (int32_t)feat[i];
-        score += d < 0 ? -d : d;
-    }
-    return score;
-}
-
-#endif // AE_KERNEL_H
+#endif // AE_FEATURES_H

@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Log the board's UART with the host's time, for aligning device output with
-host events (partial reconfigurations, JTAG traffic).
+"""Log the board's UART with host time ("<epoch ms> <line>").
 
-    python3 sw/host/uart_log.py --out run.log [--dev $XILINX_UART_DEV] \
-        [--until 'RESULT:'] [--timeout 600]
+    python3 sw/host/board_uart.py --out run.log [--dev $XILINX_UART_DEV] \
+        [--until 'RESULT:'] [--timeout 600] [--screen <session>]
 
-Each line is written as "<epoch ms> <line>". Stops when a line contains the
---until text (after --after more lines), after --timeout seconds, or on Ctrl-C.
-
-With --screen <session>, the UART is read through that GNU screen session's
-log instead of the device: a screen attached to the UART keeps it, and a second
-reader of the tty would steal bytes from it. Logging is switched on in the
-session (into <out>.screen) and off again at the end.
+Stops at --until (plus --after lines), at --timeout, or on Ctrl-C.
+--screen reads through an attached GNU screen session instead of the tty.
 """
 import argparse
 import os
@@ -67,7 +61,7 @@ def main():
     buf = b""
     left = None
     with open(args.out, "w") as f:
-        print("[uart_log] %s -> %s" % (args.dev, args.out), file=sys.stderr, flush=True)
+        print("[board_uart] %s -> %s" % (args.dev, args.out), file=sys.stderr, flush=True)
         try:
             while time.time() < t_end and left != 0:
                 buf += port.read(256)

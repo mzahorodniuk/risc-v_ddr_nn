@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-"""Collect the results of sw/host/core_bench.sh into one CSV and markdown
-tables (see doc/FP32_VS_TVM.md).
+"""core_bench.sh results into one CSV and markdown tables (doc/FP32_VS_TVM.md).
 
     python3 sw/host/core_bench_collect.py doc/figures/data/core_bench/* \
         [--csv results.csv] [--md tables.md] [--clock cv32e40p_fpu=20 ...]
 
-Each directory holds one core's run: <export>_<format>.log (UART, as written
-by uart_log.py) and sizes.csv. The BENCH line of each log gives cycles,
-instructions and the margin; sizes.csv the section sizes (its last row per
-program counts, as core_bench.sh appends). The host accuracy is read from the
-examples' gen/host_accuracy.txt, as printed by the export scripts.
-
-A program with no BENCH line is reported as FAIL, with the reason from its
-logs where there is one.
+Per program: cycles, instructions, margin (BENCH line), section sizes
+(sizes.csv) and host accuracy (ae_common/models/*/host_accuracy.txt). No BENCH line = FAIL.
 """
 import argparse
 import csv
@@ -36,10 +29,10 @@ SIZE_KEYS = ["text", "rodata", "data", "bss", "ddr", "bram_end", "model_code", "
 
 
 def host_accuracy():
-    """{(export, format): (margin, score error %)} from gen/host_accuracy.txt"""
+    """{(export, format): (margin, score error %)} from ae_common/models/<export>/host_accuracy.txt"""
     acc = {}
     for exp in FORMATS:
-        path = os.path.join(EXAMPLES, "ae_" + exp, "gen", "host_accuracy.txt")
+        path = os.path.join(EXAMPLES, "ae_common", "models", exp, "host_accuracy.txt")
         if not os.path.exists(path):
             continue
         for line in open(path):

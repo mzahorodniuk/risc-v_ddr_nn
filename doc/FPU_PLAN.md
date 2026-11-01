@@ -115,7 +115,7 @@ cycles are identical.
 
 ### Conformance (`fpu_test`, 23,832 vectors)
 
-Reference: `sw/host/gen_fp_vectors.py`, exact rational arithmetic with one
+Reference: `sw/host/fpu_vectors.py`, exact rational arithmetic with one
 rounding (sqrt with 200 guard bits), all five rounding modes, RISC-V flags.
 Cross-checked against host doubles on 67,580 FP32 cases and against binary16
 packing on 19,377 FP16 conversions: no differences.
@@ -153,7 +153,7 @@ feature extraction (inputs `feat / 2^14`; score = sum |recon − feat| in
 fp32), in fp32; fp16 (fused MAC in fp16); bf16 (fused MAC in bf16); bf16a
 (bf16 storage, fp32 fused MAC, rounded to bf16 per layer). fp16/bf16
 weights are converted on the board. The host reference
-`sw/host/ae_float_ref.c` computes the same scores bit-exactly (fp16/bf16
+`sw/host/fpu_ae_ref.c` computes the same scores bit-exactly (fp16/bf16
 via round-to-odd double FMA plus one rounding, checked against the exact
 model on 40,000 random FMAs).
 
