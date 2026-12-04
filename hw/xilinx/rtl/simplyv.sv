@@ -143,6 +143,7 @@ module simplyv (
     logic MBUS_clk;
     logic clk_MBUS_10MHz;
     logic clk_MBUS_20MHz;
+    logic clk_MBUS_40MHz;       // EMBEDDED ONLY
     logic clk_MBUS_50MHz;
     logic clk_MBUS_100MHz;
     logic clk_MBUS_250MHz;      // HPC ONLY
@@ -156,6 +157,7 @@ module simplyv (
     logic MBUS_rstn;
     logic rstn_MBUS_10MHz;
     logic rstn_MBUS_20MHz;
+    logic rstn_MBUS_40MHz;      // EMBEDDED ONLY
     logic rstn_MBUS_50MHz;
     logic rstn_MBUS_100MHz;
     logic rstn_MBUS_250MHz;     // HPC ONLY
@@ -309,6 +311,7 @@ module simplyv (
         // Output clocks
         .clk_10MHz_o(clk_MBUS_10MHz),
         .clk_20MHz_o(clk_MBUS_20MHz),
+        .clk_40MHz_o(clk_MBUS_40MHz),        // EMBEDDED ONLY
         .clk_50MHz_o(clk_MBUS_50MHz),
         .clk_100MHz_o(clk_MBUS_100MHz),
         .clk_250MHz_o(clk_MBUS_250MHz),      // HPC ONLY
@@ -317,6 +320,7 @@ module simplyv (
         // Output resets
         .rstn_10MHz_o(rstn_MBUS_10MHz),
         .rstn_20MHz_o(rstn_MBUS_20MHz),
+        .rstn_40MHz_o(rstn_MBUS_40MHz),        // EMBEDDED ONLY
         .rstn_50MHz_o(rstn_MBUS_50MHz),
         .rstn_100MHz_o(rstn_MBUS_100MHz),
         .rstn_250MHz_o(rstn_MBUS_250MHz),      // HPC ONLY

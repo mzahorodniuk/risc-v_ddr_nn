@@ -462,8 +462,8 @@ Known quirks:
   +12.6, uncached +21.2, cache bypassed +29.2 cycles. Store misses allocate, and
   write-backs are almost free.
 - 2026-09-24 — Full dataset in DDR3 (`ae_ride`, cache bitstream). The owner
-  asked for hop 10 as well as the Nexys hop 104. `sw/host/ae_ride.py`
-  (run with `~/maintenance_prediction/.venv`) packs all 20 rides (FHI 1-10,
+  asked for hop 10 as well as the Nexys hop 104. `sw/host/ae_ride_blob.py`
+  (run with `~/.venvs/ml`) packs all 20 rides (FHI 1-10,
   FHI-BREAK 1-10, 228,515 samples) plus the expected score of every window.
   The scores come from the Python reference's own slicing, `fixed_features` and
   `int_forward`, after checking that `build()` reproduces `weights_i12.h`

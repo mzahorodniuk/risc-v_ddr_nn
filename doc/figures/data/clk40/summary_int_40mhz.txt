@@ -1,0 +1,29 @@
+=== 2026-11-16T19:18:49+01:00 build /home/misha/simplyv_ddr_nexys/hw/xilinx/build_nexys_ddr2_40mhz at 40 MHz, cv32e40p_int; MBUS_FREQ_MHz MBUS_FREQ_MHz (40u)
+=== 2026-11-16T19:19:45+01:00 program: End of startup status: HIGH
+=== 2026-11-16T19:20:40+01:00 ddr3_test: RESULT: DDR3 PASS -- all 91 words read back correctly
+=== 2026-11-16T19:20:46+01:00 openocd: 1 listener(s) on 3014
+=== 2026-11-16T19:20:54+01:00 hello_world: 1794853254260 Hello World! _exit_wfi_ok
+=== 2026-11-16T19:21:14+01:00 ddr_memtest: 1794853274829 DDR3 memtest PASS (0 errors)
+=== 2026-11-16T19:21:19+01:00 mem_lat: 1794853279524 RESULT: DONE
+=== 2026-11-16T19:21:25+01:00 ae_bench_onnx_fp32_float_bram: 1794853285947 RESULT: PASS; 1794853285947 BENCH8 core=cv32e40p_int export=onnx format=fp32 code=bram feat_cyc=103431 net_cyc=1152466 net_cold_cyc=1146524 net_ins=233021 pass=1
+=== 2026-11-16T19:21:30+01:00 ae_bench_tvm_bw8a8_float_bram: 1794853290787 RESULT: PASS; 1794853290787 BENCH8 core=cv32e40p_int export=tvm format=bw8a8 code=bram feat_cyc=103431 net_cyc=146971 net_cold_cyc=145953 net_ins=29296 pass=1
+=== 2026-11-16T19:21:35+01:00 ae_bench_tvm_bw8a8_int_bram: 1794853295532 RESULT: PASS; 1794853295532 BENCH8 core=cv32e40p_int export=tvm format=bw8a8-int code=bram feat_cyc=103440 net_cyc=100200 net_cold_cyc=100206 net_ins=19890 pass=1
+=== 2026-11-16T19:21:40+01:00 ae_bench_tvm_bw4a8_float_bram: 1794853300522 RESULT: PASS; 1794853300522 BENCH8 core=cv32e40p_int export=tvm format=bw4a8 code=bram feat_cyc=103431 net_cyc=147117 net_cold_cyc=146819 net_ins=29316 pass=1
+=== 2026-11-16T19:21:45+01:00 ae_bench_tvm_bw4a8_int_bram: 1794853305149 RESULT: PASS; 1794853305149 BENCH8 core=cv32e40p_int export=tvm format=bw4a8-int code=bram feat_cyc=103440 net_cyc=100241 net_cold_cyc=100246 net_ins=19892 pass=1
+=== 2026-11-16T19:21:51+01:00 ae_bench_onnx_fp32_float_ddr: 1794853311575 RESULT: PASS; 1794853311575 BENCH8 core=cv32e40p_int export=onnx format=fp32 code=ddr feat_cyc=103428 net_cyc=1171934 net_cold_cyc=1166105 net_ins=233021 pass=1
+=== 2026-11-16T19:21:55+01:00 ae_bench_tvm_bw8a8_float_ddr: 1794853315857 RESULT: PASS; 1794853315857 BENCH8 core=cv32e40p_int export=tvm format=bw8a8 code=ddr feat_cyc=103431 net_cyc=156993 net_cold_cyc=155983 net_ins=29296 pass=1
+=== 2026-11-16T19:22:00+01:00 ae_bench_tvm_bw8a8_int_ddr: 1794853320528 RESULT: PASS; 1794853320528 BENCH8 core=cv32e40p_int export=tvm format=bw8a8-int code=ddr feat_cyc=103418 net_cyc=108276 net_cold_cyc=108282 net_ins=19890 pass=1
+=== 2026-11-16T19:22:05+01:00 ae_bench_tvm_bw4a8_float_ddr: 1794853325480 RESULT: PASS; 1794853325480 BENCH8 core=cv32e40p_int export=tvm format=bw4a8 code=ddr feat_cyc=103431 net_cyc=157139 net_cold_cyc=156849 net_ins=29316 pass=1
+=== 2026-11-16T19:22:10+01:00 ae_bench_tvm_bw4a8_int_ddr: 1794853330339 RESULT: PASS; 1794853330339 BENCH8 core=cv32e40p_int export=tvm format=bw4a8-int code=ddr feat_cyc=103418 net_cyc=108317 net_cold_cyc=108322 net_ins=19892 pass=1
+=== 2026-11-16T19:32:54+01:00 ride_hop104_bram onnx_fp32: 1794853425257 RESULT: PASS
+=== 2026-11-16T19:32:54+01:00 ride_hop104_bram tvm_bw4a8-int: 1794853577066 RESULT: PASS
+=== 2026-11-16T19:32:54+01:00 ride_hop104_bram tvm_bw4a8: 1794853540857 RESULT: PASS
+=== 2026-11-16T19:32:54+01:00 ride_hop104_bram tvm_bw8a8-int: 1794853501368 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_bram tvm_bw8a8: 1794853464637 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_ddr onnx_fp32: 1794853674403 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_ddr tvm_bw4a8-int: 1794853830784 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_ddr tvm_bw4a8: 1794853793003 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_ddr tvm_bw8a8-int: 1794853752597 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop104_ddr tvm_bw8a8: 1794853715036 RESULT: PASS
+=== 2026-11-16T19:32:55+01:00 ride_hop10_bram tvm_bw8a8-int: 1794853974422 RESULT: PASS
+=== 2026-11-16T19:33:04+01:00 done

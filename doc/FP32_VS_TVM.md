@@ -105,29 +105,30 @@ export PATH=/opt/riscv32/bin:$PATH
 cd ~/simplyv_ddr_nexys && source settings.sh embedded nexys_a7_100t
 
 # models (ae_common/models/ is committed; only to regenerate)
-make -C sw/SoC/examples/ae_ride gen MODEL=onnx_fp32   # ~/maintenance_prediction/.venv: onnx, onnxruntime, emx-onnx-cgen
-make -C sw/SoC/examples/ae_ride gen MODEL=tvm_bw8a8   # all TVM models; ~/tvm-env + ~/tvm-0.16 (see below)
+make -C sw/SoC/examples/ae_ride gen MODEL=onnx_fp32   # ~/.venvs/ml: onnx, onnxruntime, emx-onnx-cgen
+make -C sw/SoC/examples/ae_ride gen MODEL=tvm_bw8a8   # all TVM models; ~/.venvs/quant (finds ~/tvm-0.16 itself) (see below)
 
 # one model by hand (OpenOCD listening on GDB_PORT)
 make -C sw/SoC/examples/ae_ride run MODEL=tvm_bw8a8 IO=int WEIGHTS=ddr HOP=104 GDB_PORT=3014
 make -C sw/SoC/examples/ae_bench run MODEL=onnx_fp32 WEIGHTS=bram GDB_PORT=3014
 
 # programs on one core (debugger running: OpenOCD on 3014, or XSDB for MicroBlaze-V); WEIGHTS=ddr for DDR
-sw/host/core_bench.sh cv32e40p_int out/ onnx_fp32 tvm_bw8a8-int
+sw/host/core_bench_one.sh cv32e40p_int out/ onnx_fp32 tvm_bw8a8-int
 # all programs on every core: programs each bitstream, starts the debugger, restores the FPU bitstream
-sw/host/core_bench_cores.sh onnx_fp32 tvm_bw8a8 tvm_bw8a8-int tvm_bw4a8 tvm_bw4a8-int
-python3 sw/host/core_bench_collect.py doc/figures/data/core_bench/* --csv results.csv
+sw/host/core_bench_all.sh onnx_fp32 tvm_bw8a8 tvm_bw8a8-int tvm_bw4a8 tvm_bw4a8-int
+python3 sw/host/core_bench_report.py doc/figures/data/core_bench/* --csv results.csv
 ```
 
 **TVM environment.** PyPI only has TVM ≥ 0.25, which cannot emit bare-metal
 C, so TVM v0.16.0 is built from source (`git clone --recursive --branch
 v0.16.0`, `USE_LLVM` → prebuilt LLVM 15.0.6 in `~/opt/llvm-15`,
-`USE_MICRO ON`, `make -j3`, ~45 min). Venv `~/tvm-env` (python 3.10) with
+`USE_MICRO ON`, `make -j3`, ~45 min). Venv `~/.venvs/quant` (python 3.10) with
 pins that matter: torch 2.1.2+cpu, numpy 1.26.4, onnx 1.15.0, ml_dtypes
 0.4.1, brevitas 0.13.4, qonnx 0.4.0 (1.0 needs onnxscript), onnxoptimizer
 0.3.13; onnxscript / onnx-ir uninstalled (torch 2.1's ONNX exporter imports
-them and they need newer ml_dtypes). Run with
-`PYTHONPATH=~/tvm-0.16/python`.
+them and they need newer ml_dtypes). TVM itself is found through
+`site-packages/tvm016.pth` (points at `~/tvm-0.16/python`), so no `PYTHONPATH`
+is needed.
 
 **Notes.**
 
@@ -136,7 +137,7 @@ them and they need newer ml_dtypes). Run with
   `cpu_tvm.py` rewrites them as `DequantizeLinear(int32, scale)`, the
   standard QDQ form of a bias.
 - MicroBlaze-V's GDB stub (hw_server, port 3004) only accepts a connection
-  while the hart is halted; `core_bench.sh` halts it with
-  `sw/host/core_bench_mbv_reset.tcl` before each run.
+  while the hart is halted; `core_bench_one.sh` halts it with
+  `sw/host/core_bench_mbv_halt.tcl` before each run.
 - A core left idle for hours was twice found hung on its first run;
-  `core_bench_cores.sh` reprograms every bitstream before its runs.
+  `core_bench_all.sh` reprograms every bitstream before its runs.

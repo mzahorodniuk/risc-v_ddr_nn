@@ -256,12 +256,14 @@ make -C sw/SoC/examples/ae_ride clean run HOP=104 GDB_PORT=3014
 read it with `screen -X hardcopy -h`, never kill it. The quirks listed in
 `doc/DDR3_PLAN.md` §4 apply here unchanged.
 
-Restore the co-processor bitstream (and with it the W5500 Ethernet
-management) after the tests:
+Restore the co-processor bitstream (its default since 2026-11-16: the
+40 MHz LiteEth DFX build, Ethernet management at 192.168.50.20) after the
+tests:
 
 ```bash
 cd ~/riscv_co-processor_nexys && source settings.sh embedded nexys_a7_100t
-make -C hw/xilinx program_bitstream
+sw/host/board_jtag.sh program hw/xilinx/build_nexys_40mhz/simplyv.runs/impl_1/simplyv.bit
+python3 sw/host/board_liteeth.py info     # ID 4d474542 ("MGEB")
 ```
 
 ---
@@ -298,3 +300,20 @@ make -C hw/xilinx program_bitstream
   `doc/FPU_PLAN.md`. The Nexys now runs the FPU bitstream
   (`hw/xilinx/build_nexys_ddr2_fpu/`); the integer workloads are unchanged
   on it, and software defaults to the `ilp32f` ABI.
+- 2026-11-16 — Main clock 40 MHz (Fmax ≈ 40 MHz): `xlnx_clk_wiz` CLKOUT6
+  40 MHz (clk_100 / clk_200 for the MIG unchanged), `sys_master.sv` case 40,
+  `MBUS_40` in `env.py`, `SIMPLYV_MAIN_CLOCK` in `settings.sh`, system cache
+  `C_FREQ` from `MAIN_CLOCK_FREQ_MHZ`; `build_bitstream.tcl` takes
+  `VIVADO_JOBS` and `XDC_EXTRA` (Fmax probes,
+  `synth/constraints/fmax_mbus_{40,50}mhz.xdc`). Needs the FPU pipeline
+  (`doc/FPU_PLAN.md` §2). `hw/xilinx/build_nexys_ddr2_fpu_40mhz/`: WNS
+  +0.149 ns; `hw/xilinx/test_ddr_board.sh` on it and on the 20 MHz
+  `build_nexys_ddr2_fpu`: all PASS, same cycles, half the time. Default left
+  at 20 MHz; the co-processor bitstream (`build_nexys_liteeth`) restored on
+  the board.
+- 2026-11-16 — Two configurations: the default stays 20 MHz with the FPU;
+  the second is 40 MHz without the FPU (`hw/xilinx/build_ddr_40mhz.sh`,
+  `CV32E40P_FPU=0`, `hw/xilinx/build_nexys_ddr2_40mhz/`): WNS +2.379 ns on
+  the main clock (Fmax ≈ 45 MHz), every board test PASS with the cycle counts
+  of the 20 MHz integer build (`doc/FPU_PLAN.md` §2). The board runs the
+  co-processor's 40 MHz bitstream (now its default).

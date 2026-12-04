@@ -97,7 +97,7 @@ int main(void)
     // CV32E40P resets with the counters inhibited; start mcycle
     __asm__ volatile ("csrw mcountinhibit, zero");
 
-    printf("\n\r=== memory latency, cycles per access at 20 MHz ===\n\r");
+    printf("\n\r=== memory latency, cycles per access at %u MHz ===\n\r", (unsigned) MBUS_FREQ_MHz);
 
     // BRAM baseline (second pass, so nothing is first-touch)
     uint32_t bram = (uint32_t)bram_buf;

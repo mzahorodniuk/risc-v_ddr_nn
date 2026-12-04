@@ -1,0 +1,2 @@
+core,export,format,code,status,windows,feat_cyc,net_cyc,net_ins,cpi,us_per_window,hmax,fmin,margin,pass,host_margin,host_err_pct,margin_diff,text,rodata,data,bss,ddr,bram_end,model_code,model_data
+cv32e40p_fpu,onnx,fp32,bram,PASS,22446,106471,52572,10772,4.8804,1314.3000,12867,15907,3040,1,2884.2000,0.0000,155.8000,8928,7330,0,220,0,16540,354,6244

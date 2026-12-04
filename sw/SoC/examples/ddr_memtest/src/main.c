@@ -1,4 +1,4 @@
-// Description: CPU memory test for the DDR3 channel (Arty A7-35T).
+// Description: CPU memory test for the DDR3 channel.
 //              Runs from BRAM and exercises DDR3 through the system cache:
 //              1. address lines: one word per address bit over the whole
 //                 device, all written before any is read back, so a dead or

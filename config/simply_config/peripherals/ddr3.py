@@ -1,6 +1,5 @@
 # Description: This file defines the DDR3 peripheral (MIG 7 Series channel of
-#              the embedded profile, e.g. the Arty A7-35T DDR3L), modelled on
-#              ddr4.py
+#              the embedded profile)
 
 from general.addr_range import Addr_Ranges
 from general.error import Unsupported_Value_Error
@@ -9,12 +8,8 @@ import re
 import os
 from pathlib import Path
 
-# Like DDR4, a DDR3 channel has its own clock domain: the MIG's ui_clk
-# (memory clock 325 MHz / PHY ratio 4 = 81.25 MHz, named 81 since clock domain
-# names carry an integer frequency). The channel wrapper crosses from the main
-# clock domain to ui_clk internally, so on the bus side it is attached to MBUS
-# like any other slave. The domain is therefore fixed by the channel, and the
-# value MBUS propagates from its .csv (RANGE_CLOCK_DOMAINS) is only checked.
+# A DDR3 channel has its own clock domain: the MIG's ui_clk (81.25 MHz, named
+# 81 since clock domain names carry an integer frequency).
 class DDR3(Peripheral):
 	def __init__(self, base_name: str, addr_ranges_list: Addr_Ranges, clock_domain: str, \
 					   channel: int, father_bus_name: str):

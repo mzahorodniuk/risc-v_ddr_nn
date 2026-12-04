@@ -178,8 +178,8 @@ extern "C"
 TVM_DLL int32_t tvmgen_default___tvm_main__(float* feat_buffer_var, float* output_buffer_var, uint8_t* global_const_workspace_0_var, uint8_t* global_workspace_1_var) {
   void* sid_1_let = (&(global_workspace_1_var[64]));
   void* sid_2_let = (&(global_workspace_1_var[0]));
-  void* sid_4_let = (&(global_workspace_1_var[0]));
   void* sid_3_let = (&(global_workspace_1_var[96]));
+  void* sid_4_let = (&(global_workspace_1_var[0]));
   if (tvmgen_default_fused_divide_round_clip_cast(feat_buffer_var, sid_1_let, global_const_workspace_0_var, global_workspace_1_var) != 0 ) return -1;
   if (tvmgen_default_fused_nn_contrib_dense_pack_add_maximum_subtract_fixed_point_multiply_per_axis_c_d70494337c2e3941_(sid_1_let, sid_2_let, global_const_workspace_0_var, global_workspace_1_var) != 0 ) return -1;
   if (tvmgen_default_fused_nn_contrib_dense_pack_add_subtract_fixed_point_multiply_per_axis_clip_cast(sid_2_let, sid_3_let, global_const_workspace_0_var, global_workspace_1_var) != 0 ) return -1;

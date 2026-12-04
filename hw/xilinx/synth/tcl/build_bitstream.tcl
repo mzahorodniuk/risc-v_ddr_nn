@@ -7,6 +7,10 @@
 # Note:
 #   This script entirely relies on enironment variables
 
+# Parallel runs: VIVADO_JOBS (launch_runs -jobs), default 1
+if { [info exists ::env(VIVADO_JOBS)] && $::env(VIVADO_JOBS) ne "" } { set jobs $::env(VIVADO_JOBS) } else { set jobs 1 }
+puts "\[INFO\] launch_runs -jobs $jobs"
+
 ########################
 # Setup Vivado project #
 ########################
@@ -34,6 +38,14 @@ source $::env(XILINX_SYNTH_TCL_ROOT)/add_xilinx_sources.tcl
 # Load constraints
 import_files -fileset constrs_1 -norecurse $::env(XILINX_ROOT)/synth/constraints/$::env(XILINX_PROJECT_NAME).xdc
 import_files -fileset constrs_1 -norecurse $::env(XILINX_ROOT)/synth/constraints/$::env(BOARD).xdc
+# Optional extra constraints (XDC_EXTRA: space-separated paths), e.g. the Fmax
+# probe synth/constraints/fmax_mbus_50mhz.xdc
+if { [info exists ::env(XDC_EXTRA)] && $::env(XDC_EXTRA) ne "" } {
+    foreach x $::env(XDC_EXTRA) {
+        puts "\[INFO\] extra constraints $x"
+        import_files -fileset constrs_1 -norecurse $x
+    }
+}
 
 # Import IPS
 puts "\[INFO\] Importing IPs: $::env(IP_LIST_XCI)"
@@ -107,7 +119,7 @@ if { $::env(HIGH_PERF_BUILD) == 1 } {
 }
 
 # Run
-launch_runs synth_1
+launch_runs -jobs $jobs synth_1
 wait_on_run synth_1
 # Open synthesized design
 open_run synth_1 -name synth_1
@@ -143,7 +155,7 @@ if { $::env(HIGH_PERF_BUILD) == 1 } {
 # set_property "steps.route_design.args.directive"            "RuntimeOptimized"       [get_runs impl_1]
 
 # Run
-launch_runs impl_1 -to_step write_bitstream
+launch_runs -jobs $jobs impl_1 -to_step write_bitstream
 wait_on_run impl_1
 # Open implemented design
 open_run impl_1

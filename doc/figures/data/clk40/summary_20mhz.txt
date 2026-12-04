@@ -1,0 +1,32 @@
+=== 2026-11-16T05:27:01+01:00 build /home/misha/simplyv_ddr_nexys/hw/xilinx/build_nexys_ddr2_fpu at 20 MHz; MBUS_FREQ_MHz MBUS_FREQ_MHz (20u)
+=== 2026-11-16T05:27:51+01:00 program: End of startup status: HIGH
+=== 2026-11-16T05:28:37+01:00 ddr3_test: RESULT: DDR3 PASS -- all 91 words read back correctly
+=== 2026-11-16T05:28:43+01:00 openocd: 1 listener(s) on 3014
+=== 2026-11-16T05:28:50+01:00 hello_world: 1794803330173 Hello World! _exit_wfi_ok
+=== 2026-11-16T05:29:27+01:00 ddr_memtest: 1794803367959 DDR3 memtest PASS (0 errors)
+=== 2026-11-16T05:29:32+01:00 mem_lat: 1794803371904 RESULT: DONE
+=== 2026-11-16T05:29:36+01:00 ae_bench_onnx_fp32_float_bram: 1794803376294 RESULT: PASS; 1794803376294 BENCH8 core=cv32e40p_fpu export=onnx format=fp32 code=bram feat_cyc=103928 net_cyc=52572 net_cold_cyc=52565 net_ins=10770 pass=1
+=== 2026-11-16T05:29:41+01:00 ae_bench_tvm_bw8a8_float_bram: 1794803381098 RESULT: PASS; 1794803381098 BENCH8 core=cv32e40p_fpu export=tvm format=bw8a8 code=bram feat_cyc=103928 net_cyc=100425 net_cold_cyc=100427 net_ins=19950 pass=1
+=== 2026-11-16T05:29:46+01:00 ae_bench_tvm_bw8a8_int_bram: 1794803386367 RESULT: PASS; 1794803386367 BENCH8 core=cv32e40p_fpu export=tvm format=bw8a8-int code=bram feat_cyc=103918 net_cyc=98656 net_cold_cyc=98662 net_ins=19890 pass=1
+=== 2026-11-16T05:29:51+01:00 ae_bench_tvm_bw4a8_float_bram: 1794803391196 RESULT: PASS; 1794803391196 BENCH8 core=cv32e40p_fpu export=tvm format=bw4a8 code=bram feat_cyc=103928 net_cyc=100466 net_cold_cyc=100467 net_ins=19952 pass=1
+=== 2026-11-16T05:29:56+01:00 ae_bench_tvm_bw4a8_int_bram: 1794803396057 RESULT: PASS; 1794803396057 BENCH8 core=cv32e40p_fpu export=tvm format=bw4a8-int code=bram feat_cyc=103918 net_cyc=98697 net_cold_cyc=98702 net_ins=19892 pass=1
+=== 2026-11-16T05:30:00+01:00 ae_bench_onnx_fp32_float_ddr: 1794803400394 RESULT: PASS; 1794803400394 BENCH8 core=cv32e40p_fpu export=onnx format=fp32 code=ddr feat_cyc=103928 net_cyc=61793 net_cold_cyc=61786 net_ins=10770 pass=1
+=== 2026-11-16T05:30:05+01:00 ae_bench_tvm_bw8a8_float_ddr: 1794803405619 RESULT: PASS; 1794803405619 BENCH8 core=cv32e40p_fpu export=tvm format=bw8a8 code=ddr feat_cyc=103928 net_cyc=113786 net_cold_cyc=113796 net_ins=19950 pass=1
+=== 2026-11-16T05:30:10+01:00 ae_bench_tvm_bw8a8_int_ddr: 1794803410574 RESULT: PASS; 1794803410374 BENCH8 core=cv32e40p_fpu export=tvm format=bw8a8-int code=ddr feat_cyc=103918 net_cyc=109921 net_cold_cyc=109927 net_ins=19890 pass=1
+=== 2026-11-16T05:30:15+01:00 ae_bench_tvm_bw4a8_float_ddr: 1794803415394 RESULT: PASS; 1794803415394 BENCH8 core=cv32e40p_fpu export=tvm format=bw4a8 code=ddr feat_cyc=103928 net_cyc=113827 net_cold_cyc=113836 net_ins=19952 pass=1
+=== 2026-11-16T05:30:20+01:00 ae_bench_tvm_bw4a8_int_ddr: 1794803420488 RESULT: PASS; 1794803420488 BENCH8 core=cv32e40p_fpu export=tvm format=bw4a8-int code=ddr feat_cyc=103918 net_cyc=109962 net_cold_cyc=109967 net_ins=19892 pass=1
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram lib_build: 
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram onnx_fp32: 1794803464152 RESULT: PASS
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram tvm_bw4a8-int: 1794803653367 RESULT: PASS
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram tvm_bw4a8: 1794803606174 RESULT: PASS
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram tvm_bw8a8-int: 1794803558650 RESULT: PASS
+=== 2026-11-16T05:41:37+01:00 ride_hop104_bram tvm_bw8a8: 1794803511304 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr lib_build: 
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr onnx_fp32: 1794803698303 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr tvm_bw4a8-int: 1794803892286 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr tvm_bw4a8: 1794803844409 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr tvm_bw8a8-int: 1794803795644 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop104_ddr tvm_bw8a8: 1794803746782 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 ride_hop10_bram lib_build: 
+=== 2026-11-16T05:41:38+01:00 ride_hop10_bram onnx_fp32: 1794804097354 RESULT: PASS
+=== 2026-11-16T05:41:38+01:00 done

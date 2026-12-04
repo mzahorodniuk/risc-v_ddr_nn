@@ -1,22 +1,9 @@
-# Description: AXI System Cache for the DDR3 channel of the embedded profile
-#              (Arty A7-35T), derived from hpc/xlnx_system_cache_ddr4ch1.
+# Description: AXI System Cache for the DDR3 channel of the embedded profile.
+#              It sits in the main clock domain, before the clock converter to
+#              the MIG ui_clk, and performs the 32 -> 128-bit width conversion.
 #
-# It sits in the main clock domain (20 MHz), before the clock converter to the
-# MIG ui_clk, so hits never cross clocks, and it performs the 32 -> 128-bit
-# width conversion (128 bit is the MIG's native AXI width).
-#
-# Differences from the DDR4 cache, all to fit the xc7a35t:
-# - M0 and internal cache data width 128 bit instead of 512
-# - C_FREQ 20 (main clock domain)
-# - Exclusive access disabled: CV32E40P has no A extension, so no AXI
-#   exclusive transactions ever reach the cache
-# - Minimum outstanding slave/master transactions (16/16; single in-order core)
-# - Tag and LRU memories in BRAM instead of LUTRAM (-145 LUTs, +2 BRAM36)
-#
-# Limits found on the xc7a35t: C_CACHE_SIZE cannot go below 32768, and
-# C_CACHE_DATA_WIDTH 32 or 64 (with a 128-bit M0) fails synthesis inside the
-# IP, so 32 KiB / 128 bit is the smallest configuration: ~3,700 LUTs, 11 BRAM36
-# out of context, 1,618 of them SRLs.
+# - C_CACHE_SIZE cannot go below 32768, and C_CACHE_DATA_WIDTH 32 or 64 (with
+#   a 128-bit M0) fails synthesis inside the IP
 #
 # Interfaces:
 # - AXI slave, generic port S0_AXI_GEN_* (MBUS data/ID/address widths)
@@ -34,7 +21,7 @@ set CACHE_HIGHADDR {0x17ffffff}
 
 set_property -dict [list \
   CONFIG.C_CACHE_LINE_LENGTH {32} \
-  CONFIG.C_FREQ {20} \
+  CONFIG.C_FREQ $::env(MAIN_CLOCK_FREQ_MHZ) \
   CONFIG.C_CACHE_SIZE {32768} \
   CONFIG.C_M0_AXI_DATA_WIDTH {128} \
   CONFIG.C_S0_AXI_GEN_DATA_WIDTH $::env(MBUS_DATA_WIDTH) \

@@ -2,14 +2,14 @@
 //   The autoencoder over whole rides in DDR, for one model of ae_model.h
 //   (MODEL, IO, WEIGHTS: ../../ae_common/ae_model.mk).
 //
-//   The ride blob (sw/host/ae_ride.py, loaded by GDB at RIDE_BASE) holds the
+//   The ride blob (sw/host/ae_ride_blob.py, loaded by GDB at RIDE_BASE) holds the
 //   raw samples of FHI rides 1-10 (healthy) and FHI-BREAK rides 1-10 (faulty).
 //   Every window at the blob's hop goes through the integer extract_features()
 //   and the model; the score is sum |recon - feat| in Q2.14 units.
 //
 //   Prints the per-ride mean score and whether faulty rides still score above
 //   healthy ones (the host prints the same means, models/*/host_accuracy.txt),
-//   then one BENCH line for sw/host/core_bench_collect.py and the RESULT line.
+//   then one BENCH line for sw/host/core_bench_report.py and the RESULT line.
 
 #include "simplyv.h"
 #include <stdint.h>

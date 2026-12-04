@@ -40,8 +40,7 @@ $(error CORE=$(CORE): cv32e40p_fpu, cv32e40p_int, ibex, mbv32 or mbv32_fpu)
 endif
 
 F_EXTENSION   = $(if $(filter $(CORE),cv32e40p_fpu mbv32_fpu),Y,N)
-# The CV32E40P with FPU also decodes Zfh (Xf16); unused here, but the measured
-# builds had it in -march
+# The CV32E40P with FPU also decodes Zfh (Xf16)
 ZFH_EXTENSION = $(if $(filter $(CORE),cv32e40p_fpu),Y,N)
 
 # export and format, as in the BENCH line: onnx fp32, tvm bw8a8[-int], ...
@@ -90,15 +89,16 @@ $(OBJ_DIR)/%.o: $(MODEL_DIR)/%.c
 	$(MKDIR)
 	$(CC) -o $@ $^ $(LIB_INC_LIST) $(CFLAGS) -Wno-unused-variable
 
-# Regenerate the model files from the trained model (~/maintenance_prediction).
+# Regenerate the model files from the trained model.
 # The accuracy table the export prints goes to models/<export>/host_accuracy.txt.
 REF_ROOT ?= $(HOME)/maintenance_prediction
-TVM_ENV  ?= $(HOME)/tvm-env
+ML_ENV   ?= $(HOME)/.venvs/ml
+TVM_ENV  ?= $(HOME)/.venvs/quant
 TVM_HOME ?= $(HOME)/tvm-0.16
 GEN_OUT   = $(AE_COMMON)/models/$(AE_EXPORT)
 gen:
 ifeq ($(AE_EXPORT),onnx)
-	cd $(REF_ROOT) && .venv/bin/python -c \
+	cd $(REF_ROOT) && $(ML_ENV)/bin/python -c \
 		"from scripts.cpu_fp32 import export_onnx; export_onnx('$(GEN_OUT)')" > $(GEN_OUT)/host_accuracy.raw
 else
 	cd $(REF_ROOT) && PYTHONPATH=$(TVM_HOME)/python:. $(TVM_ENV)/bin/python -c \

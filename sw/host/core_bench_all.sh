@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Description:
-#   core_bench.sh on every core: program each core's bitstream, check DDR, start
-#   its debugger, run, and restore the CV32E40P+FPU bitstream (doc/FP32_VS_TVM.md).
+# Description: Run core_bench_one.sh on every core: program each core's bitstream,
+#              check DDR, start its debugger, run, then restore the CV32E40P+FPU
+#              bitstream.
 #
-#     sw/host/core_bench_cores.sh <program> ...     e.g. onnx_fp32 tvm_bw8a8-int
+# Usage:
+#   sw/host/core_bench_all.sh <program> ...      e.g. onnx_fp32 tvm_bw8a8-int
 #
-#   CORES (default all five). Results in doc/figures/data/core_bench/<core>/,
-#   logs in $LOG_DIR (/tmp). Stops only this board's tools, by PID.
+# Env:    CORES (default: all five), LOG_DIR (/tmp)
+# Output: tool logs in $LOG_DIR
+# Stops only this board's tools (by PID).
 
 set -u
 
@@ -18,7 +20,7 @@ NEXYS_SERIAL=210292B065FF
 T0=$(date +%s)
 [ $# -gt 0 ] || { echo "usage: $0 <program> ..." >&2; exit 2; }
 
-log() { echo "[core_bench_cores $(date +%H:%M:%S)] $*"; }
+log() { echo "[core_bench_all $(date +%H:%M:%S)] $*"; }
 
 started_after_t0() {
     local st
@@ -85,7 +87,7 @@ for core in $CORES; do
         mbv32*) start_xsdb ;;
         *)      start_openocd ;;
     esac
-    sw/host/core_bench.sh $core doc/figures/data/core_bench/$core "$@"
+    sw/host/core_bench_one.sh $core doc/figures/data/core_bench/$core "$@"
 done
 
 stop_debuggers

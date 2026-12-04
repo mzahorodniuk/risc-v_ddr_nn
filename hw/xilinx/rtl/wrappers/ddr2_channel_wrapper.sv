@@ -1,14 +1,10 @@
 // Description: This module is a wrapper for the DDR2 channel of the embedded
-//              profile (Nexys A7-100T), modelled on ddr4_channel_wrapper.sv.
+//              profile (Nexys A7-100T).
 //              It includes :
 //                 - An optional System Cache (enabled if ENABLE_CACHE=1)
 //                 - A datawidth converter to increase the datawidth to 128 bit (enabled if ENABLE_CACHE=0)
 //                 - A clock converter from the main clock domain to the MIG ui_clk (81.25 MHz)
 //                 - A DDR2 (MIG 7 Series) IP
-//
-//              Both the cache and the width converter sit in the main clock
-//              domain, before the clock converter, so cache hits never cross
-//              clocks. 128 bit is the MIG's native AXI width (16-bit DQ x 8).
 //
 //              It has the following sub-architecture:
 //                                                 _____________
@@ -24,14 +20,9 @@
 //
 //              Clocking and reset:
 //              - sys_clk_i (100 MHz) and clk_ref_i (200 MHz, IDELAYCTRL
-//                reference) come from xlnx_clk_wiz; the MIG was generated
-//                with "No Buffer" on both.
-//              - The MIG owns ui_clk, which only exists once its MMCM has
-//                locked. The clock converter's master side and the MIG AXI
-//                slave are held in reset until ui_clk_sync_rst is released.
-//              - init_calib_complete goes high only after the controller has
-//                trained against the memory; until then AXI requests stall.
-//                It is brought out so calibration is visible on the board.
+//                reference) come from xlnx_clk_wiz.
+//              - The clock converter's master side and the MIG AXI slave are
+//                held in reset until ui_clk_sync_rst is released.
 
 `include "simplyv_axi.svh"
 `include "simplyv_ddr2.svh"
@@ -94,12 +85,9 @@ module ddr2_channel_wrapper # (
         assign to_clk_conv_axi_awregion = '0;
         assign to_clk_conv_axi_arregion = '0;
 
-        // AxCACHE: the System Cache only allocates for modifiable transactions
-        // and passes everything else through uncached. The CV32E40P AXI bridge
-        // (custom_axi_from_mem) presents AxCACHE = 0000 (device, non-bufferable),
-        // so as-is nothing would ever be cached. DDR2 is plain memory with no side
-        // effects, and every master reaches it through this one cache, so mark
-        // all accesses write-back, read- and write-allocate.
+        // AxCACHE: the System Cache only allocates for modifiable transactions,
+        // and the CV32E40P AXI bridge presents AxCACHE = 0000, so mark all
+        // accesses write-back, read- and write-allocate.
         localparam logic [3:0] DDR2_AXCACHE = 4'b1111;
 
         xlnx_system_cache_ddr3ch0 xlnx_system_cache_ddr3ch0_u (
@@ -411,8 +399,7 @@ module ddr2_channel_wrapper # (
         .app_ref_ack         (      ),
         .app_zq_ack          (      ),
 
-        // AXI4 interface, on ui_clk. The crossbar has already decoded the
-        // range, so only the offset within the 128 MiB is kept.
+        // AXI4 interface, on ui_clk. Only the offset within the 128 MiB is kept.
         .s_axi_awid          ( clk_conv_to_mig_axi_awid    ),
         .s_axi_awaddr        ( clk_conv_to_mig_axi_awaddr[DDR2_CHANNEL_ADDRESS_WIDTH-1:0] ),
         .s_axi_awlen         ( clk_conv_to_mig_axi_awlen   ),

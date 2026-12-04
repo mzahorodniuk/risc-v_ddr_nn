@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Log the board's UART with host time ("<epoch ms> <line>").
+"""Log the board's UART to a file, each line prefixed with host time: "<epoch ms> <line>".
 
-    python3 sw/host/board_uart.py --out run.log [--dev $XILINX_UART_DEV] \
-        [--until 'RESULT:'] [--timeout 600] [--screen <session>]
+Usage:
+    python3 sw/host/uart_log.py --out run.log [--dev $XILINX_UART_DEV] \
+        [--until 'RESULT:'] [--after N] [--timeout 600] [--screen <session>]
 
 Stops at --until (plus --after lines), at --timeout, or on Ctrl-C.
---screen reads through an attached GNU screen session instead of the tty.
+--screen: read through an attached GNU screen session instead of the tty.
 """
 import argparse
 import os

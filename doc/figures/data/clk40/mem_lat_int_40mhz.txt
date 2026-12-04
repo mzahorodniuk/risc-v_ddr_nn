@@ -1,0 +1,12 @@
+1794853278523 
+1794853278523 === memory latency, cycles per access at 40 MHz ===
+1794853278523 BRAM load                                       12.9 cycles/access  (1024 accesses)
+1794853278724 BRAM store                                       9.0 cycles/access  (1024 accesses)
+1794853278724 DDR load, line resident (hit)                   18.0 cycles/access  (1024 accesses)
+1794853278924 DDR load, line absent, clean victim             26.9 cycles/access  (32768 accesses)
+1794853278924 DDR load, line absent, dirty victim             28.2 cycles/access  (1024 accesses)
+1794853279124 DDR store, line resident (hit)                  12.0 cycles/access  (1024 accesses)
+1794853279124 DDR store, line absent, clean victim            18.2 cycles/access  (512 accesses)
+1794853279324 DDR load of lines just store-missed             18.0 cycles/access  (512 accesses)
+1794853279524 DDR sequential load, stride 4 B                 19.1 cycles/access  (262144 accesses)
+1794853279524 RESULT: DONE

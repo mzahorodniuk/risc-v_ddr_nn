@@ -62,6 +62,7 @@ module sys_master # (
     // Output clks
     output logic clk_10MHz_o,
     output logic clk_20MHz_o,
+    output logic clk_40MHz_o,       // EMBEDDED ONLY
     output logic clk_50MHz_o,
     output logic clk_100MHz_o,
     output logic clk_250MHz_o,      // HPC ONLY
@@ -70,6 +71,7 @@ module sys_master # (
     // Output rsts for each clock domain (sync to the respective clock)
     output logic rstn_10MHz_o,
     output logic rstn_20MHz_o,
+    output logic rstn_40MHz_o,       // EMBEDDED ONLY
     output logic rstn_50MHz_o,
     output logic rstn_100MHz_o,
     output logic rstn_250MHz_o,      // HPC ONLY
@@ -97,6 +99,10 @@ module sys_master # (
             20 : begin
                 assign main_clk  = clk_20MHz_o;
                 assign main_rstn = rstn_20MHz_o;
+            end
+            40 : begin // EMBEDDED only
+                assign main_clk  = clk_40MHz_o;
+                assign main_rstn = rstn_40MHz_o;
             end
             50 : begin
                 assign main_clk  = clk_50MHz_o;
@@ -140,6 +146,16 @@ module sys_master # (
         .src_arst  ( locked       ),
         .dest_clk  ( clk_20MHz_o  ),
         .dest_arst ( rstn_20MHz_o )
+    );
+
+    // Reset sync for 40 MHz clock
+    xpm_cdc_async_rst #(
+        .DEST_SYNC_FF    ( 4 ), // Use 4 sync registers
+        .RST_ACTIVE_HIGH ( 0 )  // Use active low reset
+    ) xpm_cdc_async_rst_40MHz_u (
+        .src_arst  ( locked       ),
+        .dest_clk  ( clk_40MHz_o  ),
+        .dest_arst ( rstn_40MHz_o )
     );
 
     // Reset sync for 50 MHz clock
@@ -499,7 +515,8 @@ module sys_master # (
         .clk_50   ( clk_50MHz_o  ),
         .clk_20   ( clk_20MHz_o  ),
         .clk_10   ( clk_10MHz_o  ),
-        .clk_200  ( clk_200MHz_o )
+        .clk_200  ( clk_200MHz_o ),
+        .clk_40   ( clk_40MHz_o  )
     );
 
     // The JTAG2AXI ip is always built with a 32-bits DWIDTH. We use a DWIDTH

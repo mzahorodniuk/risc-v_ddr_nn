@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
-"""Whole rides into one blob for sw/SoC/examples/ae_ride (loaded into DDR by GDB
-at 0x10100000): the raw Q2.14 samples of FHI rides 1-10 (healthy) and
-FHI-BREAK rides 1-10 (faulty), cut into windows on the device at the given hop.
+"""Pack whole rides into one blob for sw/SoC/examples/ae_ride.
 
-    ~/maintenance_prediction/.venv/bin/python sw/host/ae_ride.py --hop 104
+GDB loads the blob into DDR at 0x10100000; the device cuts the windows itself.
 
-Blob layout, all little-endian:
+Usage:
+    ~/.venvs/ml/bin/python sw/host/ae_ride_blob.py --hop 104 \
+        [--rides 10] [--out FILE]
 
-    u32 magic 'RIDE' (0x45444952)
-    u32 version (1)
-    u32 hop
-    u32 window (208)
-    u32 n_rides
-    u32 n_windows (total over all rides)
-    u32 0 (once the offset of expected int12 scores, no longer written)
-    u32 reserved (0)
-    n_rides x { u32 sample_offset (samples from the start of the sample area),
-                u32 n_samples, u32 label (0 healthy, 1 faulty), u32 ride }
-    samples: int16 [total_samples][3], Q2.14, rides back to back
+Input:  FHI rides 1-10 (healthy), FHI-BREAK rides 1-10 (faulty), raw Q2.14 samples
+Output: ride_hop<hop>.bin (default), little-endian:
+    header    8 x u32: magic 'RIDE' (0x45444952), version (1), hop, window (208),
+              n_rides, n_windows (all rides), 0 (unused), 0 (reserved)
+    per ride  4 x u32: sample_offset, n_samples, label (0 healthy, 1 faulty), ride
+    samples   int16 [total_samples][3], rides back to back
 """
 
 import argparse

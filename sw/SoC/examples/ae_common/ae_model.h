@@ -5,7 +5,7 @@
 //   tvm_bw4a8   the same with 4-bit weights               models/tvm/bw4a8[-int]/
 //
 // ae_model_prepare() turns the Q2.14 features in feat[] into the model's input
-// (outside the timed part, as in doc/FP32_VS_TVM.md); ae_model_window() runs
+// (outside the timed part); ae_model_window() runs
 // the network and returns sum |recon - feat| in Q2.14 units. Not bit-exact
 // with the host, which prints the same per-ride means (models/*/host_accuracy.txt).
 

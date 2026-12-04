@@ -127,8 +127,13 @@ else # Default
         export XILINX_UART_DEV=
     fi
 
-    # Change default MAIN_CLOCK_DOMAIN
-    sed -i -E "s/MAIN_CLOCK_DOMAIN.+/MAIN_CLOCK_DOMAIN,MBUS_20/g" ${CONFIG_SYSTEM}
+    # Change default MAIN_CLOCK_DOMAIN: MBUS_20 unless SIMPLYV_MAIN_CLOCK names
+    # another (MBUS_40, MBUS_50, ...); the MBUS ranges on the main clock follow
+    # it (MBUS_10 stays: PBUS). Run `make config` afterwards.
+    SIMPLYV_MAIN_CLOCK=${SIMPLYV_MAIN_CLOCK:-MBUS_20}
+    sed -i -E "s/MAIN_CLOCK_DOMAIN.+/MAIN_CLOCK_DOMAIN,${SIMPLYV_MAIN_CLOCK}/g" ${CONFIG_SYSTEM}
+    sed -i -E "/^RANGE_CLOCK_DOMAINS,/s/MBUS_(20|40|50|100)\b/${SIMPLYV_MAIN_CLOCK}/g" \
+        ${CONFIG_ROOT}/configs/embedded/config_mbus.csv
 fi
 
 ###############

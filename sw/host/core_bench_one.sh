@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Description:
-#   Build and run sw/SoC/examples/ae_ride for every model on one core, keep each
-#   UART log (doc/FP32_VS_TVM.md). The debugger must already run for the board.
+# Description: Build and run sw/SoC/examples/ae_ride for every model on one core,
+#              keep each UART log.
 #
-#     sw/host/core_bench.sh <core> <outdir> [<program> ...]
+# Usage:
+#   sw/host/core_bench_one.sh <core> <outdir> [<program> ...]
 #
-#   <core>: a CORE of ae_model.mk. <program> = MODEL, "-int" = IO=int: onnx_fp32,
-#   tvm_bw8a8, tvm_bw8a8-int, tvm_bw4a8, tvm_bw4a8-int (default: all). Writes
-#   <outdir>/<program>.log, .gdb.log and sizes.csv.
+#   <core>     a CORE of ae_model.mk
+#   <program>  onnx_fp32 | tvm_bw8a8 | tvm_bw8a8-int | tvm_bw4a8 | tvm_bw4a8-int
+#              (default: all; name = MODEL, "-int" = IO=int)
 #
-#   BUILD_ONLY=1, GDB_PORT, HOP (104), UART_SCREEN (nexys), RUN_TIMEOUT (2700 s),
-#   WEIGHTS (bram | ddr: the model's constants in DDR).
+# Env:    BUILD_ONLY=1, GDB_PORT, HOP (104), UART_SCREEN (nexys), RUN_TIMEOUT (2700 s),
+#         WEIGHTS (bram | ddr: the model's constants in DDR)
+# Output: <outdir>/<program>.log, <program>.gdb.log, sizes.csv
+# Needs:  the board's debugger already running.
 
 set -u
 
@@ -50,7 +52,7 @@ OUT=$(cd "$OUT" && pwd)
 SIZES=$OUT/sizes.csv
 [ -f "$SIZES" ] || echo "core,export,format,code,text,rodata,data,bss,ddr,bram_end,model_code,model_data" > "$SIZES"
 
-log() { echo "[core_bench $(date +%H:%M:%S)] $*"; }
+log() { echo "[core_bench_one $(date +%H:%M:%S)] $*"; }
 
 # Shared libraries for the core's ISA
 make -s -C "$ROOT/sw/SoC" lib F_EXTENSION=$F > "$OUT/lib_build.log" 2>&1 || { log "lib build failed"; exit 1; }
@@ -115,10 +117,10 @@ run_one() {
 
     # hw_server's GDB stub only takes a connection while the hart is halted
     case $CORE in
-        mbv32*) xsdb "$ROOT/sw/host/core_bench_mbv_reset.tcl" > "$base.xsdb.log" 2>&1 ;;
+        mbv32*) xsdb "$ROOT/sw/host/core_bench_mbv_halt.tcl" > "$base.xsdb.log" 2>&1 ;;
     esac
 
-    python3 "$ROOT/sw/host/board_uart.py" "${uart_args[@]}" 2> "$base.uart.err" &
+    python3 "$ROOT/sw/host/uart_log.py" "${uart_args[@]}" 2> "$base.uart.err" &
     local uart_pid=$!
     sleep 1
     timeout "$RUN_TIMEOUT" make -C "$EX/ae_ride" run CORE=$CORE $(prog_args $p) HOP=$HOP GDB_PORT=$GDB_PORT \

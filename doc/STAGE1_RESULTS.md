@@ -41,7 +41,7 @@ Program code and the stack stay in on-chip BRAM: the core boots from address
 | cycles/window, whole dataset, hop 10 (22,446 windows) | **176,665** |
 | vs the same code with everything in BRAM (167,232) | **+5.7%** |
 | scores matching the Python reference | 2,166 / 2,166 and 22,446 / 22,446 |
-| smallest real-time hop at 416 Hz | 4 |
+| smallest real-time hop at 208 Hz | 2 |
 | extra cost per DDR3 load (hit), vs BRAM | +4 cycles |
 
 For comparison, same workload:
@@ -58,7 +58,7 @@ For comparison, same workload:
   everything in DDR3, on a dataset (1.37 MB) 42x the cache.
 - Cost per load from DDR, compared with BRAM: **+20 cycles uncached, +4 cycles
   cached**. The AE sees the same figures as the microbenchmark (§5.2).
-- Every configuration keeps up with the 416 Hz sensor at **hop ≥ 4** (hop ≥ 5
+- Every configuration keeps up with the 208 Hz sensor at **hop ≥ 2** (hop ≥ 3
   if the network is in uncached DDR), so the deployed hop of 104 and the tested
   hop of 10 are both real-time.
 - Area: 22,334 LUTs, above the XC7A35T datasheet's 20,800; Vivado places the
@@ -159,7 +159,7 @@ Code, stack and activations are always in BRAM.
   features), `infer()` (integer AE 21→32→2→32→21, int12 weights, int32
   accumulators), score = Σ|reconstruction − features|.
 - Expected results: `golden.h` (8 windows) and, for whole rides,
-  `sw/host/ae_ride.py`. It calls the reference's own window slicing,
+  `sw/host/ae_ride_blob.py`. It calls the reference's own window slicing,
   `fixed_features` and `int_forward`, after checking that the reference network
   is identical to `weights_i12.h`. The device compares every score and counts
   mismatches.
@@ -294,22 +294,22 @@ the bridge is still there; it is a bug in a shared unit.
 
 ### 6.3 Real-time margin
 
-The sensor samples at 416 Hz: one sample every 2.404 ms = 48,077 cycles at
-20 MHz. A hop of *h* samples gives *h* × 48,077 cycles per window, so the
-smallest real-time hop is ⌈cycles/window ÷ 48,077⌉:
+The sensor samples at 208 Hz: one sample every 4.808 ms = 96,154 cycles at
+20 MHz. A hop of *h* samples gives *h* × 96,154 cycles per window, so the
+smallest real-time hop is ⌈cycles/window ÷ 96,154⌉:
 
 | Configuration | cycles/window | min hop | load at hop 10 | load at hop 104 |
 |---|---|---|---|---|
-| all BRAM | 167,232 | 4 | 35% | 3.3% |
-| cached, network in BRAM | 170,024 | 4 | 35% | 3.4% |
-| cached, network in DDR3 | 176,769 | 4 | 37% | 3.5% |
-| uncached, network in BRAM | 179,990 | 4 | 37% | 3.6% |
-| uncached, network in DDR3 | 212,744 | 5 | 44% | 4.3% |
+| all BRAM | 167,232 | 2 | 17% | 1.7% |
+| cached, network in BRAM | 170,024 | 2 | 18% | 1.7% |
+| cached, network in DDR3 | 176,769 | 2 | 18% | 1.8% |
+| uncached, network in BRAM | 179,990 | 2 | 19% | 1.8% |
+| uncached, network in DDR3 | 212,744 | 3 | 22% | 2.1% |
 
 This covers compute only. The data is preloaded into DDR3; getting live samples
 into DDR (the input path) is not part of these numbers. Literal hop 1 remains out
-of reach for every Stage 1 configuration: even inference alone exceeds the
-48,077-cycle budget.
+of reach for every Stage 1 configuration: a whole window needs 1.7-2.2 times the
+96,154-cycle budget (inference alone, 64,000-71,000 cycles, would fit).
 
 ### 6.4 The CPU, not the memory, bounds the workload
 

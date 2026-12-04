@@ -1,7 +1,7 @@
 # Description:
 #   The autoencoder over whole rides in DDR: every window of the ride blob,
 #   per-ride mean score, whether faulty rides still score above healthy ones,
-#   and one BENCH line for sw/host/core_bench_collect.py (see src/main.c).
+#   and one BENCH line for sw/host/core_bench_report.py (see src/main.c).
 #
 #     make [MODEL=onnx_fp32|tvm_bw8a8|tvm_bw4a8] [IO=float|int] [WEIGHTS=bram|ddr] [CORE=...]
 #                                   -> bin/ae_ride_<MODEL>[-int]_<WEIGHTS>.elf
@@ -44,7 +44,7 @@ REF_ROOT ?= $(HOME)/maintenance_prediction
 RIDE_BIN ?= ride_hop$(HOP).bin
 
 $(RIDE_BIN):
-	$(REF_ROOT)/.venv/bin/python $(SW_ROOT)/host/ae_ride.py --hop $(HOP) --ref $(REF_ROOT) --out $@
+	$(ML_ENV)/bin/python $(SW_ROOT)/host/ae_ride_blob.py --hop $(HOP) --ref $(REF_ROOT) --out $@
 blob: $(RIDE_BIN)
 
 GDB_PORT ?= 3004

@@ -1,0 +1,4 @@
+=== 2026-11-16T06:28:43+01:00 MBUS_FREQ_MHz MBUS_FREQ_MHz (40u)
+=== 2026-11-16T06:29:31+01:00 program: End of startup status: HIGH
+=== 2026-11-16T06:30:02+01:00 fpu_test: 1794807002825 RESULT: PASS (except the known deviations above)
+=== 2026-11-16T06:30:48+01:00 ae_float: 1794807048247 RESULT: PASS (bit-exact)

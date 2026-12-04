@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""core_bench.sh results into one CSV and markdown tables (doc/FP32_VS_TVM.md).
+"""Collect core_bench_one.sh results into one CSV and markdown tables.
 
-    python3 sw/host/core_bench_collect.py doc/figures/data/core_bench/* \
+Usage:
+    python3 sw/host/core_bench_report.py doc/figures/data/core_bench/* \
         [--csv results.csv] [--md tables.md] [--clock cv32e40p_fpu=20 ...]
 
-Per program: cycles, instructions, margin (BENCH line), section sizes
-(sizes.csv) and host accuracy (ae_common/models/*/host_accuracy.txt). No BENCH line = FAIL.
+Per program: cycles, instructions, margin (BENCH line), section sizes (sizes.csv),
+host accuracy (ae_common/models/*/host_accuracy.txt). No BENCH line = FAIL.
 """
 import argparse
 import csv
